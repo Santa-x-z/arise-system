@@ -16,3 +16,4 @@ services:
         sync: false
       - key: ALLOWED_ORIGINS
         sync: false
+rootDir: arisee/arise

@@ -1,0 +1,449 @@
+{
+  "entities": {
+    "PlayerProfile": {
+      "title": "PlayerProfile",
+      "description": "Core ARISE player profile, RPG progression, training calibration, and hydration target.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Authenticated Firebase UID owning this profile."
+        },
+        "callsign": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Player display name / Hunter callsign."
+        },
+        "ageGroup": {
+          "type": "string",
+          "enum": ["teen", "adult", "masters"],
+          "description": "Age bracket for safe recovery and training volume calibration."
+        },
+        "experienceTier": {
+          "type": "string",
+          "enum": ["E", "D", "C", "B", "A"],
+          "description": "Calibrated athletic ability tier."
+        },
+        "fitnessGoal": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "equipment": {
+          "type": "array",
+          "description": "Available training equipment (max 12 items)."
+        },
+        "preferredMinutes": {
+          "type": "integer"
+        },
+        "hydrationTargetMl": {
+          "type": "integer"
+        },
+        "rank": {
+          "type": "string",
+          "enum": ["E", "D", "C", "B", "A", "S", "National"]
+        },
+        "level": {
+          "type": "integer"
+        },
+        "totalXp": {
+          "type": "integer"
+        },
+        "streakDays": {
+          "type": "integer"
+        },
+        "lastActiveDate": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "discomfortNotes": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "onboardingComplete": {
+          "type": "boolean"
+        },
+        "notificationsEnabled": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "callsign",
+        "ageGroup",
+        "experienceTier",
+        "fitnessGoal",
+        "equipment",
+        "preferredMinutes",
+        "hydrationTargetMl",
+        "rank",
+        "level",
+        "totalXp",
+        "streakDays",
+        "lastActiveDate",
+        "discomfortNotes",
+        "onboardingComplete",
+        "notificationsEnabled",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WorkoutLog": {
+      "title": "WorkoutLog",
+      "description": "Completed or scheduled Hunter Training session.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "difficultyTier": {
+          "type": "string",
+          "enum": ["E", "D", "C", "B", "A"]
+        },
+        "durationMinutes": {
+          "type": "integer"
+        },
+        "exercisesCount": {
+          "type": "integer"
+        },
+        "completedSets": {
+          "type": "integer"
+        },
+        "fatigueRating": {
+          "type": "integer"
+        },
+        "discomfortReported": {
+          "type": "boolean"
+        },
+        "xpAwarded": {
+          "type": "integer"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["completed"]
+        },
+        "dateKey": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "category",
+        "difficultyTier",
+        "durationMinutes",
+        "exercisesCount",
+        "completedSets",
+        "fatigueRating",
+        "discomfortReported",
+        "xpAwarded",
+        "status",
+        "dateKey",
+        "createdAt"
+      ]
+    },
+    "QuestTask": {
+      "title": "QuestTask",
+      "description": "Daily quest or personal productivity task.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["daily_quest", "task"]
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["low", "medium", "high", "critical"]
+        },
+        "dueDate": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "recurring": {
+          "type": "string",
+          "enum": ["none", "daily", "weekly"]
+        },
+        "xpReward": {
+          "type": "integer"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "completed"]
+        },
+        "completedDate": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "description",
+        "kind",
+        "category",
+        "priority",
+        "dueDate",
+        "recurring",
+        "xpReward",
+        "status",
+        "completedDate",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "HydrationEntry": {
+      "title": "HydrationEntry",
+      "description": "Water intake log entry.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "amountMl": {
+          "type": "integer"
+        },
+        "dateKey": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "amountMl", "dateKey", "label", "createdAt"]
+    },
+    "SavedMeal": {
+      "title": "SavedMeal",
+      "description": "Saved or logged meal recipe.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "mealType": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "dietType": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "prepMinutes": {
+          "type": "integer"
+        },
+        "nutritionSummary": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "ingredientsUsed": {
+          "type": "array"
+        },
+        "steps": {
+          "type": "array"
+        },
+        "favorite": {
+          "type": "boolean"
+        },
+        "dateKey": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "mealType",
+        "dietType",
+        "prepMinutes",
+        "nutritionSummary",
+        "ingredientsUsed",
+        "steps",
+        "favorite",
+        "dateKey",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "XpLedgerEvent": {
+      "title": "XpLedgerEvent",
+      "description": "Immutable idempotent XP reward record preventing duplicate claims.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "source": {
+          "type": "string",
+          "enum": ["workout", "quest", "task", "hydration", "nutrition", "milestone", "streak"]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "xp": {
+          "type": "integer"
+        },
+        "dateKey": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "source", "title", "xp", "dateKey", "createdAt"]
+    },
+    "AchievementUnlock": {
+      "title": "AchievementUnlock",
+      "description": "Immutable unlocked achievement milestone.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "badgeKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "xpBonus": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "badgeKey", "title", "description", "xpBonus", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/players/{userId}": {
+      "schema": { "$ref": "#/entities/PlayerProfile" },
+      "description": "Player profile and RPG progression state, isolated per authenticated user."
+    },
+    "/players/{userId}/workouts/{workoutId}": {
+      "schema": { "$ref": "#/entities/WorkoutLog" },
+      "description": "Completed workout records for progressive overload and history."
+    },
+    "/players/{userId}/quests/{questId}": {
+      "schema": { "$ref": "#/entities/QuestTask" },
+      "description": "User daily quests and productivity tasks."
+    },
+    "/players/{userId}/hydration/{entryId}": {
+      "schema": { "$ref": "#/entities/HydrationEntry" },
+      "description": "Water intake logs."
+    },
+    "/players/{userId}/meals/{mealId}": {
+      "schema": { "$ref": "#/entities/SavedMeal" },
+      "description": "Saved recipes and logged meals."
+    },
+    "/players/{userId}/xpLedger/{eventId}": {
+      "schema": { "$ref": "#/entities/XpLedgerEvent" },
+      "description": "Immutable XP history and idempotent reward claim keys."
+    },
+    "/players/{userId}/achievements/{achievementId}": {
+      "schema": { "$ref": "#/entities/AchievementUnlock" },
+      "description": "Unlocked RPG milestones."
+    }
+  }
+}

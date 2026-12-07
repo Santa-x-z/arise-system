@@ -1,0 +1,6 @@
+{
+  "name": "ARISE",
+  "description": "ARISE — Awaken. Evolve. Transcend. Personal RPG training, nutrition, hydration, quest management, and multi-provider AI system.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

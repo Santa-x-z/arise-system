@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: arise-system
+    runtime: node
+    plan: starter
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    disk:
+      name: arise-vault
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: ARISE_VAULT_DIR
+        value: /var/data/arise-vault
+      - key: ARISE_VAULT_KEY
+        generateValue: true
+      - key: ARISE_OWNER_PASSCODE
+        sync: false
+      - key: ALLOWED_ORIGINS
+        sync: false

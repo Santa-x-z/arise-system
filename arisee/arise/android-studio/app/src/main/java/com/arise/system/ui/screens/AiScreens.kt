@@ -1,0 +1,530 @@
+package com.arise.system.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.LockOpen
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Send
+import androidx.compose.material.icons.filled.VerifiedUser
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import com.arise.system.network.OwnerStatusResponse
+import com.arise.system.network.VaultOverview
+import com.arise.system.theme.AriseColors
+import com.arise.system.theme.AriseShapes
+import com.arise.system.ui.AriseDestination
+import com.arise.system.ui.AriseViewModel
+import com.arise.system.ui.AssistantMessage
+import com.arise.system.ui.components.*
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun AssistantScreen(
+    messages: List<AssistantMessage>,
+    vaultUnlocked: Boolean,
+    aiBusy: Boolean,
+    assistantError: String?,
+    vm: AriseViewModel
+) {
+    var shareContext by remember { mutableStateOf(true) }
+    var input by remember { mutableStateOf("") }
+
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column {
+                Text("AI System Assistant", color = AriseColors.TextPrimary, style = MaterialTheme.typography.headlineMedium)
+                Text("Analytical guidance across training & quests", color = AriseColors.TextMuted, style = MaterialTheme.typography.bodySmall)
+            }
+            AriseOutlinedButton(text = "AI Vault", onClick = { vm.navigateTo(AriseDestination.AiControl) })
+        }
+
+        if (!vaultUnlocked) {
+            OwnerVaultPromptBanner(
+                title = "Owner Vault Locked",
+                message = "Unlock the AI Control Center with your Owner passcode and configure a Gemini, Claude, or OpenAI key.",
+                onOpenControlCenter = { vm.navigateTo(AriseDestination.AiControl) }
+            )
+        }
+
+        HolographicPanel {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { shareContext = !shareContext },
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Share approved profile, training & quest snapshot for personalized analysis",
+                    color = AriseColors.TextMuted,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.weight(1f)
+                )
+                Switch(
+                    checked = shareContext,
+                    onCheckedChange = { shareContext = it },
+                    colors = SwitchDefaults.colors(checkedThumbColor = AriseColors.Background, checkedTrackColor = AriseColors.ElectricBlue)
+                )
+            }
+        }
+
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(
+                "Analyze my weekly progress",
+                "Suggest a recovery session",
+                "Help me organize today's quests"
+            ).forEach { prompt ->
+                Box(
+                    modifier = Modifier
+                        .clip(AriseShapes.SmallCut)
+                        .background(AriseColors.SurfaceSolid)
+                        .border(1.dp, AriseColors.BorderSubtle, AriseShapes.SmallCut)
+                        .clickable(enabled = !aiBusy) { vm.sendAssistantMessage(prompt, shareContext) }
+                        .padding(horizontal = 12.dp, vertical = 9.dp)
+                ) {
+                    Text(prompt, color = AriseColors.IcyCyan, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+
+        HolographicPanel(elevated = true) {
+            AriseSectionHeader("System Channel")
+            messages.forEach { msg ->
+                val isUser = msg.role == "user"
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = if (isUser) 28.dp else 0.dp, end = if (isUser) 0.dp else 18.dp)
+                        .clip(AriseShapes.SmallCut)
+                        .background(if (isUser) AriseColors.ElectricBlueDim else AriseColors.Background)
+                        .border(
+                            1.dp,
+                            if (isUser) AriseColors.ElectricBlue.copy(alpha = 0.5f) else AriseColors.BorderSubtle,
+                            AriseShapes.SmallCut
+                        )
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = msg.content,
+                        color = if (isUser) AriseColors.TextPrimary else AriseColors.TextSecondary,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    if (!msg.meta.isNullOrBlank()) {
+                        Text(msg.meta, color = AriseColors.TextMuted, style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            }
+            if (aiBusy) {
+                Text("System analysis in progress...", color = AriseColors.ElectricBlue, style = MaterialTheme.typography.labelMedium)
+            }
+        }
+
+        if (!assistantError.isNullOrBlank()) {
+            AriseStatusBanner(assistantError, isError = true)
+        }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = input,
+                onValueChange = { input = it },
+                placeholder = { Text("Ask ARISE...") },
+                singleLine = true,
+                colors = ariseTextFieldColors(),
+                modifier = Modifier.weight(1f)
+            )
+            Button(
+                onClick = {
+                    val text = input
+                    input = ""
+                    vm.sendAssistantMessage(text, shareContext)
+                },
+                enabled = !aiBusy && input.isNotBlank(),
+                shape = AriseShapes.SmallCut,
+                colors = ButtonDefaults.buttonColors(containerColor = AriseColors.ElectricBlue, contentColor = AriseColors.Background),
+                modifier = Modifier.size(52.dp),
+                contentPadding = PaddingValues(0.dp)
+            ) {
+                Icon(Icons.Default.Send, contentDescription = "Send", modifier = Modifier.size(18.dp))
+            }
+        }
+    }
+}
+
+private val PROVIDER_LABELS = mapOf(
+    "gemini" to ("Google Gemini" to "AIza..."),
+    "anthropic" to ("Anthropic Claude" to "sk-ant-..."),
+    "openai" to ("OpenAI" to "sk-...")
+)
+
+@Composable
+fun AiControlCenterScreen(
+    apiBaseUrl: String,
+    ownerStatus: OwnerStatusResponse?,
+    vaultUnlocked: Boolean,
+    vaultOverview: VaultOverview?,
+    aiBusy: Boolean,
+    vaultMessage: String?,
+    vaultError: String?,
+    vm: AriseViewModel
+) {
+    var passcode by remember { mutableStateOf("") }
+    var serverUrlInput by remember(apiBaseUrl) { mutableStateOf(apiBaseUrl) }
+    var geminiKey by remember { mutableStateOf("") }
+    var anthropicKey by remember { mutableStateOf("") }
+    var openaiKey by remember { mutableStateOf("") }
+
+    LaunchedEffect(vaultUnlocked) {
+        vm.refreshOwnerStatus()
+        if (vaultUnlocked) {
+            vm.refreshVaultProviders()
+        }
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("AI Control Center", color = AriseColors.TextPrimary, style = MaterialTheme.typography.headlineMedium)
+                Text("AES-256-GCM server vault & live model discovery", color = AriseColors.TextMuted, style = MaterialTheme.typography.bodySmall)
+            }
+            if (vaultUnlocked) {
+                AriseOutlinedButton(text = "Lock Vault", onClick = { vm.logoutOwner() })
+            }
+        }
+
+        HolographicPanel {
+            AriseSectionHeader("HTTPS Server Endpoint")
+            Text(
+                text = "API keys never ship in the APK. Connect via HTTPS to your deployed ARISE Node backend.",
+                color = AriseColors.TextMuted,
+                style = MaterialTheme.typography.bodySmall
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = serverUrlInput,
+                    onValueChange = { serverUrlInput = it },
+                    placeholder = { Text("https://your-arise-server.com") },
+                    singleLine = true,
+                    colors = ariseTextFieldColors(),
+                    modifier = Modifier.weight(1f)
+                )
+                Button(
+                    onClick = { vm.updateBackendUrl(serverUrlInput) },
+                    shape = AriseShapes.SmallCut,
+                    colors = ButtonDefaults.buttonColors(containerColor = AriseColors.ElectricBlueDim, contentColor = AriseColors.IcyCyan),
+                    modifier = Modifier.height(52.dp)
+                ) {
+                    Text("Apply")
+                }
+            }
+        }
+
+        if (!vaultMessage.isNullOrBlank()) {
+            AriseStatusBanner(vaultMessage)
+        }
+        if (!vaultError.isNullOrBlank()) {
+            AriseStatusBanner(vaultError, isError = true)
+        }
+
+        if (!vaultUnlocked) {
+            val isSetup = ownerStatus?.setupRequired ?: true
+            HolographicPanel(elevated = true) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Key, contentDescription = null, tint = AriseColors.ElectricBlue)
+                    Column {
+                        Text(
+                            text = if (isSetup) "Claim Owner Passcode" else "Unlock Owner Vault",
+                            color = AriseColors.TextPrimary,
+                            style = MaterialTheme.typography.titleLarge
+                        )
+                        Text(
+                            text = if (isSetup) {
+                                "Create a 6+ character passcode to protect server AI credentials."
+                            } else {
+                                "Enter your Owner passcode to manage keys and AI routing."
+                            },
+                            color = AriseColors.TextMuted,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+
+                OutlinedTextField(
+                    value = passcode,
+                    onValueChange = { passcode = it },
+                    label = { Text("Owner Passcode (min 6 characters)") },
+                    visualTransformation = PasswordVisualTransformation(),
+                    singleLine = true,
+                    colors = ariseTextFieldColors(),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Button(
+                    onClick = {
+                        val code = passcode
+                        passcode = ""
+                        vm.submitOwnerPasscode(code)
+                    },
+                    enabled = !aiBusy && passcode.length >= 6,
+                    shape = AriseShapes.SmallCut,
+                    colors = ButtonDefaults.buttonColors(containerColor = AriseColors.ElectricBlue, contentColor = AriseColors.Background),
+                    modifier = Modifier.fillMaxWidth().height(48.dp)
+                ) {
+                    Icon(Icons.Default.LockOpen, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = when {
+                            aiBusy -> "Verifying..."
+                            isSetup -> "Initialize Owner Vault"
+                            else -> "Unlock AI Control Center"
+                        },
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+        } else if (vaultOverview != null) {
+            HolographicPanel {
+                AriseSectionHeader("Default AI Provider")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    listOf("gemini" to "Gemini", "anthropic" to "Claude", "openai" to "OpenAI").forEach { (id, lbl) ->
+                        val selected = vaultOverview.defaultProvider == id
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(42.dp)
+                                .clip(AriseShapes.SmallCut)
+                                .background(if (selected) AriseColors.ElectricBlue else AriseColors.Background)
+                                .border(1.dp, if (selected) AriseColors.ElectricBlue else AriseColors.BorderSubtle, AriseShapes.SmallCut)
+                                .clickable { vm.updateDefaultProvider(id) },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = lbl,
+                                color = if (selected) AriseColors.Background else AriseColors.TextMuted,
+                                style = MaterialTheme.typography.labelMedium
+                            )
+                        }
+                    }
+                }
+            }
+
+            vaultOverview.providers.forEach { p ->
+                val (displayName, placeholder) = PROVIDER_LABELS[p.id] ?: (p.id to "API Key...")
+                val keyText = when (p.id) {
+                    "gemini" -> geminiKey
+                    "anthropic" -> anthropicKey
+                    else -> openaiKey
+                }
+                val setKeyText: (String) -> Unit = { v ->
+                    when (p.id) {
+                        "gemini" -> geminiKey = v
+                        "anthropic" -> anthropicKey = v
+                        else -> openaiKey = v
+                    }
+                }
+                var modelMenuExpanded by remember(p.id) { mutableStateOf(false) }
+
+                HolographicPanel(elevated = true) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(displayName, color = AriseColors.TextPrimary, style = MaterialTheme.typography.titleLarge)
+                            Text(
+                                text = "${if (p.configured) "Stored: ${p.maskedKey}" else "Not configured"} · ${if (p.verified) "Verified Live" else "Unverified"}",
+                                color = if (p.verified) AriseColors.IcyCyan else AriseColors.AmberWarning,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                            if (!p.lastStatusMessage.isNullOrBlank()) {
+                                Text(p.lastStatusMessage, color = AriseColors.TextMuted, style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                        if (p.configured) {
+                            IconButton(onClick = { vm.removeProviderKey(p.id) }) {
+                                Icon(Icons.Default.Delete, contentDescription = "Remove key", tint = AriseColors.TextMuted)
+                            }
+                        }
+                    }
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedTextField(
+                            value = keyText,
+                            onValueChange = setKeyText,
+                            placeholder = { Text(if (p.configured) "Enter new key to rotate..." else placeholder) },
+                            visualTransformation = PasswordVisualTransformation(),
+                            singleLine = true,
+                            colors = ariseTextFieldColors(),
+                            modifier = Modifier.weight(1f)
+                        )
+                        Button(
+                            onClick = {
+                                val raw = keyText.trim()
+                                setKeyText("")
+                                vm.saveProviderKey(p.id, raw)
+                            },
+                            enabled = !aiBusy && keyText.trim().length >= 10,
+                            shape = AriseShapes.SmallCut,
+                            colors = ButtonDefaults.buttonColors(containerColor = AriseColors.ElectricBlue, contentColor = AriseColors.Background),
+                            modifier = Modifier.height(52.dp)
+                        ) {
+                            Text("Save")
+                        }
+                    }
+
+                    if (p.configured) {
+                        Box {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(AriseShapes.SmallCut)
+                                    .background(AriseColors.Background)
+                                    .border(1.dp, AriseColors.BorderSubtle, AriseShapes.SmallCut)
+                                    .clickable { modelMenuExpanded = true }
+                                    .padding(horizontal = 12.dp, vertical = 12.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("Model: ${p.selectedModel}", color = AriseColors.TextPrimary, style = MaterialTheme.typography.bodySmall)
+                                Icon(Icons.Default.ArrowDropDown, contentDescription = null, tint = AriseColors.ElectricBlue)
+                            }
+                            DropdownMenu(
+                                expanded = modelMenuExpanded,
+                                onDismissRequest = { modelMenuExpanded = false },
+                                containerColor = AriseColors.SurfaceSolid
+                            ) {
+                                p.models.forEach { m ->
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                text = "${m.label} ${if (m.verified) "(Verified)" else "(Unverified)"}",
+                                                color = AriseColors.TextPrimary,
+                                                style = MaterialTheme.typography.bodySmall
+                                            )
+                                        },
+                                        onClick = {
+                                            modelMenuExpanded = false
+                                            vm.testProviderConnection(p.id, m.id)
+                                        }
+                                    )
+                                }
+                            }
+                        }
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            AriseOutlinedButton(
+                                text = "Discover Models",
+                                onClick = { vm.discoverProviderModels(p.id) },
+                                enabled = !aiBusy,
+                                modifier = Modifier.weight(1f)
+                            )
+                            AriseOutlinedButton(
+                                text = "Test Connection",
+                                onClick = { vm.testProviderConnection(p.id, p.selectedModel) },
+                                enabled = !aiBusy,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                }
+            }
+
+            HolographicPanel {
+                AriseSectionHeader("Per-Feature Routing")
+                listOf(
+                    "coach" to "Fitness Coach",
+                    "meals" to "AI Meal Generator",
+                    "assistant" to "System Assistant",
+                    "analytics" to "Progress Insights"
+                ).forEach { (slot, label) ->
+                    val current = vaultOverview.featureRouting[slot]
+                    val currentProv = current?.provider ?: vaultOverview.defaultProvider
+                    val provModels = vaultOverview.providers.find { it.id == currentProv }?.models.orEmpty()
+                    val currentModel = current?.model ?: provModels.firstOrNull()?.id.orEmpty()
+                    var modelPicker by remember(slot) { mutableStateOf(false) }
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(AriseShapes.SmallCut)
+                            .background(AriseColors.Background)
+                            .border(1.dp, AriseColors.BorderSubtle, AriseShapes.SmallCut)
+                            .padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(label, color = AriseColors.TextPrimary, style = MaterialTheme.typography.titleMedium)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                            listOf("gemini" to "Gemini", "anthropic" to "Claude", "openai" to "OpenAI").forEach { (pId, pLbl) ->
+                                val selected = currentProv == pId
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(34.dp)
+                                        .clip(AriseShapes.SmallCut)
+                                        .background(if (selected) AriseColors.ElectricBlueDim else AriseColors.SurfaceSolid)
+                                        .border(1.dp, if (selected) AriseColors.ElectricBlue else AriseColors.BorderSubtle, AriseShapes.SmallCut)
+                                        .clickable {
+                                            val defaultModel = vaultOverview.providers.find { it.id == pId }?.selectedModel ?: currentModel
+                                            vm.updateFeatureRouting(slot, pId, defaultModel)
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(pLbl, color = if (selected) AriseColors.IcyCyan else AriseColors.TextMuted, style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
+                        }
+                        Box {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(AriseShapes.SmallCut)
+                                    .background(AriseColors.SurfaceSolid)
+                                    .border(1.dp, AriseColors.BorderSubtle, AriseShapes.SmallCut)
+                                    .clickable { modelPicker = true }
+                                    .padding(horizontal = 10.dp, vertical = 9.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("Model: $currentModel", color = AriseColors.IcyCyan, style = MaterialTheme.typography.labelSmall)
+                                Icon(Icons.Default.ArrowDropDown, contentDescription = null, tint = AriseColors.ElectricBlue, modifier = Modifier.size(18.dp))
+                            }
+                            DropdownMenu(
+                                expanded = modelPicker,
+                                onDismissRequest = { modelPicker = false },
+                                containerColor = AriseColors.SurfaceSolid
+                            ) {
+                                provModels.forEach { m ->
+                                    DropdownMenuItem(
+                                        text = { Text(m.id, color = AriseColors.TextPrimary, style = MaterialTheme.typography.bodySmall) },
+                                        onClick = {
+                                            modelPicker = false
+                                            vm.updateFeatureRouting(slot, currentProv, m.id)
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

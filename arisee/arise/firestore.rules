@@ -1,0 +1,290 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny all access by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function parentPlayerExists(userId) {
+      return exists(/databases/$(database)/documents/players/$(userId)) &&
+        get(/databases/$(database)/documents/players/$(userId)).data.ownerId == request.auth.uid;
+    }
+
+    function isValidPlayer(data) {
+      return data.keys().hasAll([
+          'ownerId', 'callsign', 'ageGroup', 'experienceTier', 'fitnessGoal',
+          'equipment', 'preferredMinutes', 'hydrationTargetMl', 'rank', 'level',
+          'totalXp', 'streakDays', 'lastActiveDate', 'discomfortNotes',
+          'onboardingComplete', 'notificationsEnabled', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'callsign', 'ageGroup', 'experienceTier', 'fitnessGoal',
+          'equipment', 'preferredMinutes', 'hydrationTargetMl', 'rank', 'level',
+          'totalXp', 'streakDays', 'lastActiveDate', 'discomfortNotes',
+          'onboardingComplete', 'notificationsEnabled', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId) &&
+        data.callsign is string && data.callsign.size() >= 1 && data.callsign.size() <= 40 &&
+        data.ageGroup in ['teen', 'adult', 'masters'] &&
+        data.experienceTier in ['E', 'D', 'C', 'B', 'A'] &&
+        data.fitnessGoal is string && data.fitnessGoal.size() >= 1 && data.fitnessGoal.size() <= 80 &&
+        data.equipment is list && data.equipment.size() <= 12 &&
+        (data.equipment.size() == 0 || (data.equipment[0] is string && data.equipment[0].size() <= 40)) &&
+        data.preferredMinutes is int && data.preferredMinutes >= 10 && data.preferredMinutes <= 120 &&
+        data.hydrationTargetMl is int && data.hydrationTargetMl >= 1200 && data.hydrationTargetMl <= 6000 &&
+        data.rank in ['E', 'D', 'C', 'B', 'A', 'S', 'National'] &&
+        data.level is int && data.level >= 1 && data.level <= 200 &&
+        data.totalXp is int && data.totalXp >= 0 && data.totalXp <= 10000000 &&
+        data.streakDays is int && data.streakDays >= 0 && data.streakDays <= 10000 &&
+        data.lastActiveDate is string && data.lastActiveDate.size() <= 20 &&
+        data.discomfortNotes is string && data.discomfortNotes.size() <= 300 &&
+        data.onboardingComplete is bool &&
+        data.notificationsEnabled is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidWorkout(data) {
+      return data.keys().hasAll([
+          'ownerId', 'title', 'category', 'difficultyTier', 'durationMinutes',
+          'exercisesCount', 'completedSets', 'fatigueRating', 'discomfortReported',
+          'xpAwarded', 'status', 'dateKey', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'title', 'category', 'difficultyTier', 'durationMinutes',
+          'exercisesCount', 'completedSets', 'fatigueRating', 'discomfortReported',
+          'xpAwarded', 'status', 'dateKey', 'createdAt'
+        ]) &&
+        data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 60 &&
+        data.difficultyTier in ['E', 'D', 'C', 'B', 'A'] &&
+        data.durationMinutes is int && data.durationMinutes >= 5 && data.durationMinutes <= 180 &&
+        data.exercisesCount is int && data.exercisesCount >= 1 && data.exercisesCount <= 30 &&
+        data.completedSets is int && data.completedSets >= 1 && data.completedSets <= 150 &&
+        data.fatigueRating is int && data.fatigueRating >= 1 && data.fatigueRating <= 10 &&
+        data.discomfortReported is bool &&
+        data.xpAwarded is int && data.xpAwarded >= 0 && data.xpAwarded <= 500 &&
+        data.status == 'completed' &&
+        data.dateKey is string && data.dateKey.size() >= 8 && data.dateKey.size() <= 20 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidQuest(data) {
+      return data.keys().hasAll([
+          'ownerId', 'title', 'description', 'kind', 'category', 'priority',
+          'dueDate', 'recurring', 'xpReward', 'status', 'completedDate',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'title', 'description', 'kind', 'category', 'priority',
+          'dueDate', 'recurring', 'xpReward', 'status', 'completedDate',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.description is string && data.description.size() <= 300 &&
+        data.kind in ['daily_quest', 'task'] &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 40 &&
+        data.priority in ['low', 'medium', 'high', 'critical'] &&
+        data.dueDate is string && data.dueDate.size() <= 20 &&
+        data.recurring in ['none', 'daily', 'weekly'] &&
+        data.xpReward is int && data.xpReward >= 10 && data.xpReward <= 500 &&
+        data.status in ['active', 'completed'] &&
+        data.completedDate is string && data.completedDate.size() <= 20 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidHydration(data) {
+      return data.keys().hasAll(['ownerId', 'amountMl', 'dateKey', 'label', 'createdAt']) &&
+        data.keys().hasOnly(['ownerId', 'amountMl', 'dateKey', 'label', 'createdAt']) &&
+        data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId) &&
+        data.amountMl is int && data.amountMl >= 50 && data.amountMl <= 2000 &&
+        data.dateKey is string && data.dateKey.size() >= 8 && data.dateKey.size() <= 20 &&
+        data.label is string && data.label.size() >= 1 && data.label.size() <= 60 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidMeal(data) {
+      return data.keys().hasAll([
+          'ownerId', 'title', 'mealType', 'dietType', 'prepMinutes',
+          'nutritionSummary', 'ingredientsUsed', 'steps', 'favorite',
+          'dateKey', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'title', 'mealType', 'dietType', 'prepMinutes',
+          'nutritionSummary', 'ingredientsUsed', 'steps', 'favorite',
+          'dateKey', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.mealType is string && data.mealType.size() >= 1 && data.mealType.size() <= 30 &&
+        data.dietType is string && data.dietType.size() >= 1 && data.dietType.size() <= 30 &&
+        data.prepMinutes is int && data.prepMinutes >= 1 && data.prepMinutes <= 240 &&
+        data.nutritionSummary is string && data.nutritionSummary.size() <= 200 &&
+        data.ingredientsUsed is list && data.ingredientsUsed.size() <= 30 &&
+        (data.ingredientsUsed.size() == 0 || (data.ingredientsUsed[0] is string && data.ingredientsUsed[0].size() <= 80)) &&
+        data.steps is list && data.steps.size() <= 20 &&
+        (data.steps.size() == 0 || (data.steps[0] is string && data.steps[0].size() <= 300)) &&
+        data.favorite is bool &&
+        data.dateKey is string && data.dateKey.size() >= 8 && data.dateKey.size() <= 20 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidXpEvent(data) {
+      return data.keys().hasAll(['ownerId', 'source', 'title', 'xp', 'dateKey', 'createdAt']) &&
+        data.keys().hasOnly(['ownerId', 'source', 'title', 'xp', 'dateKey', 'createdAt']) &&
+        data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId) &&
+        data.source in ['workout', 'quest', 'task', 'hydration', 'nutrition', 'milestone', 'streak'] &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.xp is int && data.xp >= 1 && data.xp <= 1000 &&
+        data.dateKey is string && data.dateKey.size() >= 8 && data.dateKey.size() <= 20 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidAchievement(data) {
+      return data.keys().hasAll(['ownerId', 'badgeKey', 'title', 'description', 'xpBonus', 'createdAt']) &&
+        data.keys().hasOnly(['ownerId', 'badgeKey', 'title', 'description', 'xpBonus', 'createdAt']) &&
+        data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId) &&
+        data.badgeKey is string && data.badgeKey.size() >= 1 && data.badgeKey.size() <= 64 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+        data.description is string && data.description.size() <= 200 &&
+        data.xpBonus is int && data.xpBonus >= 0 && data.xpBonus <= 1000 &&
+        data.createdAt is timestamp;
+    }
+
+    match /players/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+      allow create: if isOwner(userId) && isValidId(userId) &&
+        isValidPlayer(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isOwner(userId) && isValidId(userId) &&
+        isValidPlayer(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'callsign', 'ageGroup', 'experienceTier', 'fitnessGoal', 'equipment',
+            'preferredMinutes', 'hydrationTargetMl', 'discomfortNotes',
+            'onboardingComplete', 'notificationsEnabled', 'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'rank', 'level', 'totalXp', 'streakDays', 'lastActiveDate', 'updatedAt'
+          ])
+        );
+      allow delete: if false;
+
+      match /workouts/{workoutId} {
+        allow get: if isOwner(userId) && isValidId(workoutId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(workoutId) &&
+          isValidWorkout(incoming()) &&
+          incoming().createdAt == request.time &&
+          parentPlayerExists(userId);
+        allow update, delete: if false;
+      }
+
+      match /quests/{questId} {
+        allow get: if isOwner(userId) && isValidId(questId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(questId) &&
+          isValidQuest(incoming()) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          parentPlayerExists(userId);
+        allow update: if isOwner(userId) && isValidId(questId) &&
+          isValidQuest(incoming()) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            (existing().status == 'active' &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'title', 'description', 'category', 'priority', 'dueDate',
+                'recurring', 'status', 'completedDate', 'updatedAt'
+              ])) ||
+            (existing().recurring != 'none' &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'status', 'completedDate', 'dueDate', 'updatedAt'
+              ]))
+          );
+        allow delete: if isOwner(userId) && isValidId(questId);
+      }
+
+      match /hydration/{entryId} {
+        allow get: if isOwner(userId) && isValidId(entryId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(entryId) &&
+          isValidHydration(incoming()) &&
+          incoming().createdAt == request.time &&
+          parentPlayerExists(userId);
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(entryId);
+      }
+
+      match /meals/{mealId} {
+        allow get: if isOwner(userId) && isValidId(mealId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(mealId) &&
+          isValidMeal(incoming()) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          parentPlayerExists(userId);
+        allow update: if isOwner(userId) && isValidId(mealId) &&
+          isValidMeal(incoming()) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['favorite', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(mealId);
+      }
+
+      match /xpLedger/{eventId} {
+        allow get: if isOwner(userId) && isValidId(eventId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(eventId) &&
+          isValidXpEvent(incoming()) &&
+          incoming().createdAt == request.time &&
+          parentPlayerExists(userId);
+        allow update, delete: if false;
+      }
+
+      match /achievements/{achievementId} {
+        allow get: if isOwner(userId) && isValidId(achievementId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(achievementId) &&
+          isValidAchievement(incoming()) &&
+          incoming().createdAt == request.time &&
+          parentPlayerExists(userId);
+        allow update, delete: if false;
+      }
+    }
+  }
+}

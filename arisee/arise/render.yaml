@@ -1,9 +1,9 @@
-
 services:
   - type: web
     name: arise-system
     runtime: node
     plan: free
+    rootDir: arisee/arise
     buildCommand: npm install && npm run build
     startCommand: npm start
     healthCheckPath: /api/health
@@ -16,4 +16,3 @@ services:
         sync: false
       - key: ALLOWED_ORIGINS
         sync: false
-rootDir: arisee/arise

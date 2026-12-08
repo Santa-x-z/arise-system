@@ -58,7 +58,8 @@ function mapHttpError(provider: ProviderId, status: number, detail: string): Pro
   }
   if (status === 503) {
     return new ProviderRequestError(503, 'PROVIDER_BUSY', `${provider} is temporarily busy. Trying the next configured provider may help.`);
-  }\n  if (status === 404) {
+  }
+  if (status === 404) {
     return new ProviderRequestError(404, 'MODEL_UNAVAILABLE', `${provider} model was not found or is unavailable for this account.`);
   }
   if (status === 429) {

@@ -202,9 +202,13 @@ export const AssistantScreen: React.FC = () => {
 };
 
 const PROVIDER_META: Record<ProviderId, { name: string; placeholder: string }> = {
-  gemini: { name: 'Google Gemini', placeholder: 'AIza...' },
+  gemini: { name: 'Google AI Studio (Gemini)', placeholder: 'AIza...' },
   anthropic: { name: 'Anthropic Claude', placeholder: 'sk-ant-...' },
   openai: { name: 'OpenAI', placeholder: 'sk-...' },
+  openrouter: { name: 'OpenRouter', placeholder: 'OpenRouter API key' },
+  kilo: { name: 'Kilo Gateway', placeholder: 'Kilo API key' },
+  ovh: { name: 'OVH AI Endpoints', placeholder: 'OVH access token' },
+  aihorde: { name: 'AI Horde (anonymous access)', placeholder: 'No key required' },
 };
 
 export const AiControlCenterScreen: React.FC = () => {
@@ -218,6 +222,10 @@ export const AiControlCenterScreen: React.FC = () => {
     gemini: '',
     anthropic: '',
     openai: '',
+    openrouter: '',
+    kilo: '',
+    ovh: '',
+    aihorde: '',
   });
   const [busyProvider, setBusyProvider] = useState<string | null>(null);
   const [vaultFeedback, setVaultFeedback] = useState<string | null>(null);
@@ -269,7 +277,7 @@ export const AiControlCenterScreen: React.FC = () => {
 
   const handleSaveKey = async (provider: ProviderId) => {
     const val = keyInputs[provider].trim();
-    if (!val) return;
+    if (!val && provider !== 'aihorde') return;
     setBusyProvider(provider);
     setVaultError(null);
     setVaultFeedback(null);
@@ -441,6 +449,14 @@ export const AiControlCenterScreen: React.FC = () => {
                   <option value="gemini">Google Gemini</option>
                   <option value="anthropic">Anthropic Claude</option>
                   <option value="openai">OpenAI</option>
+                        <option value="openrouter">OpenRouter</option>
+                        <option value="kilo">Kilo Gateway</option>
+                        <option value="ovh">OVH AI Endpoints</option>
+                        <option value="aihorde">AI Horde</option>
+                  <option value="openrouter">OpenRouter</option>
+                  <option value="kilo">Kilo Gateway</option>
+                  <option value="ovh">OVH AI Endpoints</option>
+                  <option value="aihorde">AI Horde</option>
                 </select>
               </div>
             </section>
@@ -481,12 +497,12 @@ export const AiControlCenterScreen: React.FC = () => {
                         type="password"
                         value={keyInputs[p.id]}
                         onChange={(e) => setKeyInputs((prev) => ({ ...prev, [p.id]: e.target.value }))}
-                        placeholder={p.configured ? 'Enter new key to rotate...' : meta.placeholder}
+                        placeholder={p.id === 'aihorde' ? 'No API key required' : p.configured ? 'Enter new key to rotate...' : meta.placeholder}
                         className="flex-1 min-h-[44px] rounded-xl bg-[#080B12] border border-[#42BFFF]/20 px-3.5 text-xs text-white"
                       />
                       <button
                         type="button"
-                        disabled={busyProvider === p.id || !keyInputs[p.id].trim()}
+                        disabled={busyProvider === p.id || (!keyInputs[p.id].trim() && p.id !== 'aihorde')}
                         onClick={() => void handleSaveKey(p.id)}
                         className="min-h-[44px] px-4 rounded-xl bg-[#42BFFF] text-[#080B12] font-semibold text-xs disabled:opacity-50"
                       >

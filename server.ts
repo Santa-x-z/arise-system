@@ -111,6 +111,53 @@ function parseProviderId(raw: string): ProviderId | null {
   return VALID_PROVIDERS.has(raw as ProviderId) ? (raw as ProviderId) : null;
 }
 
+async function generateWithFailover(params: {
+  slot: FeatureSlot;
+  vaultKey: Buffer;
+  systemInstruction: string;
+  prompt: string;
+  history?: ChatTurn[];
+  jsonMode?: boolean;
+}): Promise<{ provider: ProviderId; model: string; text: string }> {
+  const primary = await resolveFeatureCredentials(params.slot, params.vaultKey);
+  const overview = await getProviderOverview();
+  const candidates = [
+    primary,
+    ...overview.providers
+      .filter((p) => p.configured && p.verified && p.id !== primary.provider)
+      .map((p) => ({ provider: p.id, model: p.selectedModel, apiKey: '' })),
+  ];
+  let lastError: unknown = null;
+
+  for (const candidate of candidates) {
+    try {
+      const apiKey = candidate.apiKey || (
+        candidate.provider === 'aihorde'
+          ? '0000000000'
+          : (await getDecryptedProviderKey(candidate.provider, params.vaultKey)).apiKey
+      );
+      const text = await generateProviderText({
+        provider: candidate.provider,
+        apiKey,
+        model: candidate.model,
+        systemInstruction: params.systemInstruction,
+        prompt: params.prompt,
+        history: params.history,
+        jsonMode: params.jsonMode,
+      });
+      return { provider: candidate.provider, model: candidate.model, text };
+    } catch (err) {
+      lastError = err;
+      const retryable = err instanceof ProviderRequestError &&
+        (err.status === 429 || err.status === 502 || err.status === 503 || err.status === 504);
+      if (!retryable) throw err;
+      console.warn(`[ARISE] ${candidate.provider} unavailable for ${params.slot}; trying next configured provider.`);
+    }
+  }
+
+  throw lastError ?? new Error('No configured AI provider could answer.');
+}
+
 function handleAiError(err: unknown, res: Response) {
   if (err instanceof ProviderRequestError) {
     res.status(err.status).json({
@@ -645,14 +692,14 @@ export function createApp() {
             ? `Design a safe, progressive bodyweight/home workout in strict JSON with keys: title, category, difficultyTier, durationMinutes, warmup (array of strings), exercises (array of {name, sets, repsOrDuration, restSeconds, cues, easierAlternative}), cooldown (array of strings), recoveryNote. Player context: ${JSON.stringify(context)}`
             : `Analyze this player training profile and answer the request concisely.\nPlayer context: ${JSON.stringify(context)}\nRequest: ${question || 'Provide personalized form, progression, and recovery coaching.'}`;
 
-        const rawText = await generateProviderText({
-          provider: creds.provider,
-          apiKey: creds.apiKey,
-          model: creds.model,
+        const generated = await generateWithFailover({
+          slot: 'coach',
+          vaultKey: req.ownerSession!.vaultKey,
           systemInstruction,
           prompt,
           jsonMode: mode === 'generate_workout',
         });
+        const rawText = generated.text;
 
         const text =
           mode === 'generate_workout'
@@ -660,8 +707,8 @@ export function createApp() {
             : rawText;
 
         res.json({
-          provider: creds.provider,
-          model: creds.model,
+          provider: generated.provider,
+          model: generated.model,
           text,
         });
       } catch (err) {
@@ -709,18 +756,18 @@ export function createApp() {
         const prompt =
           `Generate 2 distinct ${diet} ${mealType} recipes taking <= ${maxMinutes} minutes, prioritizing these ingredients: [${ingredients.join(', ')}]. Allergies/exclusions: ${allergies || 'none'}. Return JSON object with key "recipes": array of {title, mealType, prepMinutes, dietType, nutritionSummary, ingredientsUsed (string[]), extraStaples (string[]), steps (string[]), hydrationTip}.`;
 
-        const rawText = await generateProviderText({
-          provider: creds.provider,
-          apiKey: creds.apiKey,
-          model: creds.model,
+        const generated = await generateWithFailover({
+          slot: 'meals',
+          vaultKey: req.ownerSession!.vaultKey,
           systemInstruction,
           prompt,
           jsonMode: true,
         });
+        const rawText = generated.text;
 
         res.json({
-          provider: creds.provider,
-          model: creds.model,
+          provider: generated.provider,
+          model: generated.model,
           text: stripJsonCodeFences(rawText),
         });
       } catch (err) {
@@ -776,43 +823,14 @@ export function createApp() {
           ? `Approved Player Context:\n${JSON.stringify(playerSnapshot)}\n\nPlayer Message: ${message}`
           : message;
 
-        const primary = creds;
-        const overview = await getProviderOverview();
-        const candidates = [
-          primary,
-          ...overview.providers
-            .filter((p) => p.configured && p.id !== primary.provider && p.verified)
-            .map((p) => ({ provider: p.id, model: p.selectedModel, apiKey: '' })),
-        ];
-        let answer: { provider: ProviderId; model: string; text: string } | null = null;
-        let lastError: unknown = null;
-
-        for (const candidate of candidates) {
-          try {
-            const apiKey = candidate.apiKey || (candidate.provider === 'aihorde'
-              ? '0000000000'
-              : (await getDecryptedProviderKey(candidate.provider, req.ownerSession!.vaultKey)).apiKey);
-            const text = await generateProviderText({
-              provider: candidate.provider,
-              apiKey,
-              model: candidate.model,
-              systemInstruction,
-              prompt,
-              history,
-            });
-            answer = { provider: candidate.provider, model: candidate.model, text };
-            break;
-          } catch (err) {
-            lastError = err;
-            const retryable = err instanceof ProviderRequestError &&
-              (err.status === 429 || err.status === 502 || err.status === 503 || err.status === 504);
-            if (!retryable) throw err;
-            console.warn(`[ARISE] ${candidate.provider} unavailable; trying next configured provider.`);
-          }
-        }
-
-        if (!answer) throw lastError ?? new Error('No configured AI provider could answer.');
-        res.json(answer);
+        const generated = await generateWithFailover({
+          slot: 'assistant',
+          vaultKey: req.ownerSession!.vaultKey,
+          systemInstruction,
+          prompt,
+          history,
+        });
+        res.json(generated);
       } catch (err) {
         handleAiError(err, res);
       }

@@ -38,6 +38,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.arise.system.KanjiWakeWordService
+import com.arise.system.KanjiVoiceProfile
 import com.arise.system.network.OwnerStatusResponse
 import com.arise.system.network.VaultOverview
 import com.arise.system.theme.AriseColors
@@ -128,28 +129,8 @@ private fun KanjiVoiceControls(
         tts = TextToSpeech(context) { result ->
             ttsReady = result == TextToSpeech.SUCCESS
             if (result == TextToSpeech.SUCCESS) {
-                val availableVoices = tts?.voices.orEmpty()
-                val preferredVoice = availableVoices
-                    .filter { it.locale.language == "en" && !it.isNetworkConnectionRequired }
-                    .sortedWith(
-                        compareBy<android.speech.tts.Voice> {
-                            when (it.locale.country) {
-                                "IN" -> 0
-                                "GB" -> 1
-                                "US" -> 2
-                                else -> 3
-                            }
-                        }.thenByDescending { it.quality }
-                    )
-                    .firstOrNull()
-                if (preferredVoice != null) {
-                    tts?.voice = preferredVoice
-                } else {
-                    tts?.language = Locale("en", "IN")
-                }
-                // Use a natural pitch and near-normal speaking pace.
-                tts?.setPitch(1.0f)
-                tts?.setSpeechRate(0.98f)
+                tts?.let { KanjiVoiceProfile.apply(it) }
+            }
         }
         onDispose {
             speechRecognizer?.destroy()

@@ -158,8 +158,9 @@ async function generateWithFailover(params: {
       return { provider: candidate.provider, model: candidate.model, text };
     } catch (err) {
       lastError = err;
-      const retryable = err instanceof ProviderRequestError &&
-        (err.status === 429 || err.status === 502 || err.status === 503 || err.status === 504);
+      const retryable = (err instanceof ProviderRequestError &&
+        (err.status === 429 || err.status === 502 || err.status === 503 || err.status === 504)) ||
+        (err instanceof Error && /timeout|timed out|fetch failed|network|socket/i.test(err.message));
       if (!retryable) throw err;
       console.warn(`[ARISE] ${candidate.provider} unavailable for ${params.slot}; trying next configured provider.`);
     }

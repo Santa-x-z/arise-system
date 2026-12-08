@@ -453,7 +453,9 @@ export function createApp() {
           ? req.body.selectedModel.trim()
           : undefined;
 
-      const credential = provider === 'aihorde' && !apiKey ? '0000000000' : apiKey;\n\n      if ((provider !== 'aihorde' && credential.length < 10) || credential.length > 512) {
+      const credential = provider === 'aihorde' && !apiKey ? '0000000000' : apiKey;
+
+      if ((provider !== 'aihorde' && credential.length < 10) || credential.length > 512) {
         res.status(400).json({ error: 'Please provide a valid API key.' });
         return;
       }
@@ -461,7 +463,7 @@ export function createApp() {
       try {
         await saveProviderCredential(
           provider,
-          apiKey,
+          credential,
           req.ownerSession!.vaultKey,
           selectedModel,
         );

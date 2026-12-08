@@ -201,6 +201,9 @@ export const AssistantScreen: React.FC = () => {
   );
 };
 
+const getProviderName = (provider: ProviderId): string =>
+  PROVIDER_META[provider]?.name ?? `Unknown AI provider (${String(provider)})`;
+
 const PROVIDER_META: Record<ProviderId, { name: string; placeholder: string }> = {
   gemini: { name: 'Google AI Studio (Gemini)', placeholder: 'AIza...' },
   anthropic: { name: 'Anthropic Claude', placeholder: 'sk-ant-...' },
@@ -285,7 +288,7 @@ export const AiControlCenterScreen: React.FC = () => {
       const updated = await saveProviderKey(provider, val);
       setOverview(updated);
       setKeyInputs((prev) => ({ ...prev, [provider]: '' }));
-      setVaultFeedback(`${PROVIDER_META[provider].name} key encrypted with AES-256-GCM and saved.`);
+      setVaultFeedback(`${getProviderName(provider)} key encrypted with AES-256-GCM and saved.`);
       await refreshOwnerStatus();
     } catch (err) {
       setVaultError(err instanceof Error ? err.message : 'Failed to save key.');

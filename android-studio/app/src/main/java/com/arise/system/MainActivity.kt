@@ -73,10 +73,28 @@ fun AriseAppRoot(vm: AriseViewModel = viewModel()) {
             globalTts = TextToSpeech(context) { result ->
                 globalTtsReady = result == TextToSpeech.SUCCESS
                 if (result == TextToSpeech.SUCCESS) {
-                    globalTts?.language = Locale("en", "IN")
-                    globalTts?.setPitch(0.82f)
-                    globalTts?.setSpeechRate(0.92f)
-                }
+                    val availableVoices = globalTts?.voices.orEmpty()
+                    val preferredVoice = availableVoices
+                        .filter { it.locale.language == "en" && !it.isNetworkConnectionRequired }
+                        .sortedWith(
+                            compareBy<android.speech.tts.Voice> {
+                                when (it.locale.country) {
+                                    "IN" -> 0
+                                    "GB" -> 1
+                                    "US" -> 2
+                                    else -> 3
+                                }
+                            }.thenByDescending { it.quality }
+                        )
+                        .firstOrNull()
+                    if (preferredVoice != null) {
+                        globalTts?.voice = preferredVoice
+                    } else {
+                        globalTts?.language = Locale("en", "IN")
+                    }
+                    // Use a natural pitch and near-normal speaking pace.
+                    globalTts?.setPitch(1.0f)
+                    globalTts?.setSpeechRate(0.98f)
             }
         }
         onDispose {

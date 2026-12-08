@@ -2,6 +2,7 @@ package com.arise.system.ui.screens
 
 import android.Manifest
 import android.content.Intent
+import android.app.ActivityManager
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.os.Build
@@ -58,7 +59,13 @@ private fun KanjiVoiceControls(
     var speechRecognizer by remember { mutableStateOf<SpeechRecognizer?>(null) }
     var tts by remember { mutableStateOf<TextToSpeech?>(null) }
     var ttsReady by remember { mutableStateOf(false) }
-    var wakeMode by remember { mutableStateOf(false) }
+    var wakeMode by remember {
+        mutableStateOf(
+            (context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as ActivityManager)
+                .getRunningServices(Int.MAX_VALUE)
+                .any { it.service.className == KanjiWakeWordService::class.java.name }
+        )
+    }
 
     val startWakeWordService = {
         ContextCompat.startForegroundService(context, Intent(context, KanjiWakeWordService::class.java))

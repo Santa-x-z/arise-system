@@ -835,6 +835,58 @@ export function createApp() {
     },
   );
 
+
+  // KANJI Gemini neural speech generation. The Gemini key remains server-side in the encrypted owner vault.
+  app.post(
+    '/api/ai/assistant/speech',
+    requireOwnerAuth,
+    aiRateLimit,
+    async (req, res) => {
+      try {
+        const text = typeof req.body?.text === 'string' ? req.body.text.trim().slice(0, 4000) : '';
+        if (!text) {
+          res.status(400).json({ error: 'Speech text cannot be empty.' });
+          return;
+        }
+        const stored = await getDecryptedProviderKey('gemini', req.ownerSession!.vaultKey);
+        const response = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            'x-goog-api-key': stored.apiKey,
+          },
+          body: JSON.stringify({
+            model: 'gemini-3.1-flash-tts-preview',
+            input: `KANJI is a calm, mature, warm, confident assistant. Speak in clear English with an Indian accent, measured pacing, natural pauses, and a composed authoritative tone. Avoid sounding theatrical or robotic.\n\n${text}`,
+            response_format: { type: 'audio' },
+            generation_config: { speech_config: [{ voice: 'Gacrux' }] },
+          }),
+          signal: AbortSignal.timeout(45000),
+        });
+        if (!response.ok) {
+          const detail = await response.text().catch(() => '');
+          const status = response.status === 429 ? 429 : response.status >= 500 ? 502 : 502;
+          res.status(status).json({ error: 'Gemini speech generation is temporarily unavailable.', detail: detail.slice(0, 240) });
+          return;
+        }
+        const payload = await response.json() as { output_audio?: { data?: string } };
+        const audioBase64 = payload.output_audio?.data;
+        if (!audioBase64) {
+          res.status(502).json({ error: 'Gemini returned no speech audio. Android voice fallback will be used.' });
+          return;
+        }
+        res.json({ audioBase64, mimeType: 'audio/wav' });
+      } catch (err) {
+        const message = err instanceof Error ? err.message : 'Speech generation failed.';
+        if (/not configured|no stored|credential/i.test(message)) {
+          res.status(400).json({ error: 'Add and verify a Gemini API key in AI Control Center to enable Gemini voice.' });
+          return;
+        }
+        res.status(502).json({ error: 'Gemini speech generation failed. Android voice fallback will be used.' });
+      }
+    },
+  );
+
   // Unknown API routes
   app.use('/api', (_req, res) => {
     res.status(404).json({ error: 'API endpoint not found.' });

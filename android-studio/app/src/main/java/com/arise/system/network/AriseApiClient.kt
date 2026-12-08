@@ -499,7 +499,7 @@ class AriseApiClient(
         val conn = (url.openConnection() as HttpURLConnection).apply {
             requestMethod = method
             connectTimeout = 12000
-            readTimeout = 28000
+            readTimeout = 60000
             setRequestProperty("Accept", "application/json")
             if (jsonBody != null) {
                 doOutput = true

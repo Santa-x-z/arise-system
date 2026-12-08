@@ -687,6 +687,10 @@ class AriseViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+
+    suspend fun synthesizeKanjiSpeech(text: String): ByteArray? =
+        apiClient.callGeminiSpeech(text).getOrNull()
+
     fun sendAssistantMessage(text: String, shareContext: Boolean) {
         val prompt = text.trim()
         if (prompt.isEmpty() || _aiBusy.value) return

@@ -1,6 +1,6 @@
 import { GoogleGenAI } from '@google/genai';
 
-export type ProviderId = 'gemini' | 'anthropic' | 'openai';
+export type ProviderId = 'gemini' | 'anthropic' | 'openai' | 'openrouter' | 'kilo' | 'ovh' | 'aihorde';
 
 export interface DiscoveredModel {
   id: string;
@@ -35,6 +35,10 @@ export const FALLBACK_UNVERIFIED_MODELS: Record<ProviderId, DiscoveredModel[]> =
     { id: 'gpt-4o-mini', label: 'GPT-4o Mini (Unverified Fallback)', verified: false },
     { id: 'gpt-4o', label: 'GPT-4o (Unverified Fallback)', verified: false },
   ],
+  openrouter: [{ id: 'openai/gpt-4o-mini', label: 'OpenRouter model (discover to verify)', verified: false }],
+  kilo: [{ id: 'anthropic/claude-sonnet-4.5', label: 'Kilo model (discover to verify)', verified: false }],
+  ovh: [{ id: 'Meta-Llama-3_3-70B-Instruct', label: 'OVH model (discover to verify)', verified: false }],
+  aihorde: [{ id: 'Llama-3.3-70B-Instruct', label: 'AI Horde model (discover to verify)', verified: false }],
 };
 
 export class ProviderRequestError extends Error {
@@ -52,7 +56,7 @@ function mapHttpError(provider: ProviderId, status: number, detail: string): Pro
   if (status === 401 || status === 403) {
     return new ProviderRequestError(401, 'INVALID_API_KEY', `${provider} rejected the API key. Please verify credentials in AI Control Center.`);
   }
-  if (status === 404) {
+  if (status === 503) {\n    return new ProviderRequestError(503, 'PROVIDER_BUSY', `${provider} is temporarily busy. Trying the next configured provider may help.`);\n  }\n  if (status === 404) {
     return new ProviderRequestError(404, 'MODEL_UNAVAILABLE', `${provider} model was not found or is unavailable for this account.`);
   }
   if (status === 429) {
@@ -98,6 +102,58 @@ export async function discoverModelsLive(provider: ProviderId, apiKey: string): 
       throw new ProviderRequestError(502, 'NO_MODELS_DISCOVERED', 'Gemini returned no active generateContent models.');
     }
     return models;
+  }
+
+  if (provider === 'openrouter' || provider === 'kilo' || provider === 'ovh' || provider === 'aihorde') {
+    const baseUrls: Record<Exclude<ProviderId, 'gemini' | 'anthropic' | 'openai'>, string> = {
+      openrouter: 'https://openrouter.ai/api/v1',
+      kilo: 'https://ai-gateway.kilo.ai/api/v1',
+      ovh: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1',
+      aihorde: 'https://oai.aihorde.net/v1',
+    };
+    const headers: Record<string, string> = {};
+    if (apiKey.trim()) headers.Authorization = `Bearer ${apiKey}`;
+    const res = await fetch(`${baseUrls[provider]}/models`, { headers, signal: AbortSignal.timeout(15000) });
+    if (!res.ok) throw mapHttpError(provider, res.status, await res.text().catch(() => ''));
+    const payload = await res.json() as { data?: Array<{ id?: string; name?: string }> };
+    const models = (payload.data ?? []).map((m) => ({
+      id: m.id ?? '',
+      label: m.name ? `${m.name} (${m.id})` : (m.id ?? ''),
+      verified: true,
+    })).filter((m) => Boolean(m.id)).slice(0, 50);
+    if (!models.length) throw new ProviderRequestError(502, 'NO_MODELS_DISCOVERED', `${provider} returned no available models.`);
+    return models;
+  }
+
+  if (provider === 'openrouter' || provider === 'kilo' || provider === 'ovh' || provider === 'aihorde') {
+    const baseUrls: Record<Exclude<ProviderId, 'gemini' | 'anthropic' | 'openai'>, string> = {
+      openrouter: 'https://openrouter.ai/api/v1',
+      kilo: 'https://ai-gateway.kilo.ai/api/v1',
+      ovh: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1',
+      aihorde: 'https://oai.aihorde.net/v1',
+    };
+    const messages = [
+      { role: 'system', content: systemInstruction },
+      ...history.map((turn) => ({ role: turn.role, content: turn.content })),
+      { role: 'user', content: prompt },
+    ];
+    const headers: Record<string, string> = { 'content-type': 'application/json' };
+    if (apiKey.trim()) headers.Authorization = `Bearer ${apiKey}`;
+    if (provider === 'openrouter') {
+      headers['HTTP-Referer'] = 'https://arise-system-kub4.onrender.com';
+      headers['X-Title'] = 'ARISE';
+    }
+    const res = await fetch(`${baseUrls[provider]}/chat/completions`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ model, messages, max_tokens: provider === 'aihorde' ? 512 : 1800, ...(jsonMode ? { response_format: { type: 'json_object' } } : {}) }),
+      signal: AbortSignal.timeout(provider === 'aihorde' ? 90000 : 30000),
+    });
+    if (!res.ok) throw mapHttpError(provider, res.status, await res.text().catch(() => ''));
+    const data = await res.json() as { choices?: Array<{ message?: { content?: string } }> };
+    const text = data.choices?.[0]?.message?.content?.trim();
+    if (!text) throw new ProviderRequestError(502, 'EMPTY_RESPONSE', `${provider} returned an empty response.`);
+    return text;
   }
 
   if (provider === 'anthropic') {

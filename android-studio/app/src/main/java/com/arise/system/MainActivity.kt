@@ -1,10 +1,15 @@
 package com.arise.system
 
 import android.os.Bundle
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -24,6 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.arise.system.KanjiWakeWordService
 import com.arise.system.theme.AriseColors
 import com.arise.system.theme.AriseShapes
 import com.arise.system.theme.AriseTheme
@@ -48,6 +54,22 @@ class MainActivity : ComponentActivity() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AriseAppRoot(vm: AriseViewModel = viewModel()) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+
+    DisposableEffect(context, vm) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                if (intent?.action == KanjiWakeWordService.ACTION_COMMAND) {
+                    val command = intent.getStringExtra(KanjiWakeWordService.EXTRA_COMMAND).orEmpty()
+                    vm.sendAssistantMessage(command.ifBlank { "Hey Kanji" }, true)
+                }
+            }
+        }
+        val filter = IntentFilter(KanjiWakeWordService.ACTION_COMMAND)
+        ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        onDispose { context.unregisterReceiver(receiver) }
+    }
+
     val screen by vm.currentScreen.collectAsState()
     val profile by vm.profile.collectAsState()
     val workouts by vm.workouts.collectAsState()

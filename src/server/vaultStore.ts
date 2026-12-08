@@ -392,6 +392,27 @@ export async function updateProviderDiscovery(
     existing.selectedModel = stillPresent
       ? currentSelected
       : models[0].id;
+
+    // Keep feature-specific routes on models this provider actually supports.
+    // Preserve valid per-feature selections; repair stale fallback model IDs.
+    const supportedModelIds = new Set(models.map((model) => model.id));
+    const slots: FeatureSlot[] = [
+      'coach',
+      'meals',
+      'assistant',
+      'analytics',
+    ];
+
+    for (const slot of slots) {
+      const route = vault.featureRouting[slot];
+      if (
+        route.provider === provider &&
+        !supportedModelIds.has(route.model)
+      ) {
+        route.model = existing.selectedModel;
+      }
+    }
+
     existing.verified = true;
     existing.lastStatusMessage =
       `Discovered ${models.length} verified models`;
@@ -469,8 +490,12 @@ export async function resolveFeatureCredentials(
     return {
       provider: primaryProvider,
       model:
+        (route?.provider === primaryProvider &&
+        primaryRecord.discoveredModels.some((model) => model.id === route.model)
+          ? route.model
+          : undefined) ||
         primaryRecord.selectedModel ||
-        route?.model ||
+        primaryRecord.discoveredModels[0]?.id ||
         FALLBACK_UNVERIFIED_MODELS[primaryProvider][0].id,
       apiKey: decryptSecret(primaryRecord.encryptedKey, vaultKey),
     };

@@ -849,17 +849,29 @@ export function createApp() {
           return;
         }
         const stored = await getDecryptedProviderKey('gemini', req.ownerSession!.vaultKey);
-        const response = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
+        const response = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-lite-tts:generateContent', {
           method: 'POST',
           headers: {
             'content-type': 'application/json',
             'x-goog-api-key': stored.apiKey,
           },
           body: JSON.stringify({
-            model: 'gemini-3.1-flash-tts-preview',
-            input: `KANJI is a calm, mature, warm, confident assistant. Speak in clear English with an Indian accent, measured pacing, natural pauses, and a composed authoritative tone. Avoid sounding theatrical or robotic.\n\n${text}`,
-            response_format: { type: 'audio' },
-            generation_config: { speech_config: [{ voice: 'Gacrux' }] },
+            contents: [{
+              parts: [{
+                text,
+                speechMetadata: {
+                  style: 'KANJI: calm, mature, warm and confident. Clear English with an Indian accent, measured conversational pacing, natural pauses, and a composed authoritative tone. Never theatrical or robotic.',
+                },
+              }],
+            }],
+            generationConfig: {
+              responseModalities: ['AUDIO'],
+              speechConfig: {
+                voiceConfig: {
+                  prebuiltVoiceConfig: { voiceName: 'Gacrux' },
+                },
+              },
+            },
           }),
           signal: AbortSignal.timeout(45000),
         });
@@ -869,8 +881,12 @@ export function createApp() {
           res.status(status).json({ error: 'Gemini speech generation is temporarily unavailable.', detail: detail.slice(0, 240) });
           return;
         }
-        const payload = await response.json() as { output_audio?: { data?: string } };
-        const audioBase64 = payload.output_audio?.data;
+        const payload = await response.json() as {
+          candidates?: Array<{ content?: { parts?: Array<{ inlineData?: { data?: string } }> } }>;
+        };
+        const audioBase64 = payload.candidates?.[0]?.content?.parts
+          ?.map((part) => part.inlineData?.data)
+          .find((data): data is string => Boolean(data));
         if (!audioBase64) {
           res.status(502).json({ error: 'Gemini returned no speech audio. Android voice fallback will be used.' });
           return;

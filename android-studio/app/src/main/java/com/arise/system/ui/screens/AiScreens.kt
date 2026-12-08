@@ -68,6 +68,10 @@ private fun KanjiVoiceControls(
     }
 
     val startWakeWordService = {
+        if (listening) {
+            speechRecognizer?.cancel()
+            listening = false
+        }
         ContextCompat.startForegroundService(context, Intent(context, KanjiWakeWordService::class.java))
         wakeMode = true
         status = "Hey Kanji mode is active. Use the ongoing notification to stop listening."

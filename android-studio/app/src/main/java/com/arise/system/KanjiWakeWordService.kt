@@ -47,7 +47,15 @@ class KanjiWakeWordService : Service() {
             return
         }
         try {
-            recognizer = SpeechRecognizer.createSpeechRecognizer(this).also { speech ->
+            val speechEngine = if (
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                SpeechRecognizer.isOnDeviceRecognitionAvailable(this)
+            ) {
+                SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
+            } else {
+                SpeechRecognizer.createSpeechRecognizer(this)
+            }
+            recognizer = speechEngine.also { speech ->
                 speech.setRecognitionListener(object : RecognitionListener {
                     override fun onReadyForSpeech(params: Bundle?) { restarting = false }
                     override fun onBeginningOfSpeech() = Unit
@@ -112,7 +120,7 @@ class KanjiWakeWordService : Service() {
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setContentTitle("KANJI wake-word mode is active")
-            .setContentText("Microphone listening is on. Say “Hey Kanji” or tap Stop.")
+            .setContentText("Microphone listening is on. Say “Hey Kanji” or tap Stop. Speech recognition uses your device provider.")
             .setOngoing(true)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .addAction(android.R.drawable.ic_media_pause, "Stop listening", stopPending)

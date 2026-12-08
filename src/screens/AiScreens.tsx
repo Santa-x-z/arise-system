@@ -453,7 +453,7 @@ export const AiControlCenterScreen: React.FC = () => {
                   <option value="kilo">Kilo Gateway (API key required)</option>
                   <option value="ovh">OVH AI Endpoints</option>
                   <option value="aihorde">AI Horde (anonymous)</option>
-                </select>       </select>
+                </select>
               </div>
             </section>
 

@@ -1,5 +1,19 @@
 package com.arise.system.ui.screens
 
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Bundle
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import android.speech.tts.TextToSpeech
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
+import java.util.Locale
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -30,6 +44,126 @@ import com.arise.system.ui.AriseViewModel
 import com.arise.system.ui.AssistantMessage
 import com.arise.system.ui.components.*
 
+@Composable
+private fun KanjiVoiceControls(
+    busy: Boolean,
+    latestReply: String?,
+    onRecognized: (String) -> Unit
+) {
+    val context = LocalContext.current
+    var listening by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf("Tap the microphone, then say “Hey Kanji” followed by your request.") }
+    var speechRecognizer by remember { mutableStateOf<SpeechRecognizer?>(null) }
+    var tts by remember { mutableStateOf<TextToSpeech?>(null) }
+    var ttsReady by remember { mutableStateOf(false) }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            status = "Microphone ready. Tap again to speak."
+        } else {
+            status = "Microphone permission was denied. You can still type to Kanji."
+        }
+    }
+
+    DisposableEffect(context) {
+        if (SpeechRecognizer.isRecognitionAvailable(context)) {
+            speechRecognizer = SpeechRecognizer.createSpeechRecognizer(context).also { recognizer ->
+                recognizer.setRecognitionListener(object : RecognitionListener {
+                    override fun onReadyForSpeech(params: Bundle?) { status = "Listening for Kanji…" }
+                    override fun onBeginningOfSpeech() { status = "Listening…" }
+                    override fun onRmsChanged(rmsdB: Float) = Unit
+                    override fun onBufferReceived(buffer: ByteArray?) = Unit
+                    override fun onEndOfSpeech() { listening = false; status = "Processing voice command…" }
+                    override fun onError(error: Int) {
+                        listening = false
+                        status = "Couldn't hear that clearly. Tap the microphone and try again."
+                    }
+                    override fun onResults(results: Bundle?) {
+                        listening = false
+                        val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                            ?.firstOrNull().orEmpty()
+                        val command = spoken.replace(Regex("(?i)^\\s*(hey\\s+)?kanji[, ]*"), "").trim()
+                        if (command.isNotBlank()) {
+                            status = "Command received."
+                            onRecognized(command)
+                        } else {
+                            status = "Say “Hey Kanji” and then your request."
+                        }
+                    }
+                    override fun onPartialResults(partialResults: Bundle?) = Unit
+                    override fun onEvent(eventType: Int, params: Bundle?) = Unit
+                })
+            }
+        } else {
+            status = "Speech recognition is unavailable on this device."
+        }
+        tts = TextToSpeech(context) { result ->
+            ttsReady = result == TextToSpeech.SUCCESS
+            if (result == TextToSpeech.SUCCESS) {
+                tts?.language = Locale("en", "IN")
+                tts?.setPitch(0.82f)
+                tts?.setSpeechRate(0.92f)
+            }
+        }
+        onDispose {
+            speechRecognizer?.destroy()
+            speechRecognizer = null
+            tts?.stop()
+            tts?.shutdown()
+            tts = null
+        }
+    }
+
+    LaunchedEffect(latestReply, ttsReady) {
+        if (ttsReady && !latestReply.isNullOrBlank()) {
+            tts?.speak(latestReply, TextToSpeech.QUEUE_FLUSH, null, "kanji_reply")
+        }
+    }
+
+    HolographicPanel {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("KANJI VOICE LINK", color = AriseColors.IcyCyan, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text("Voice input · Spoken replies · English (India)", color = AriseColors.TextMuted, style = MaterialTheme.typography.bodySmall)
+                }
+                Button(
+                    onClick = {
+                        val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+                        if (!granted) permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                        else if (listening) {
+                            speechRecognizer?.stopListening()
+                            listening = false
+                            status = "Voice input stopped."
+                        } else if (!busy && speechRecognizer != null) {
+                            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-IN")
+                                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
+                                putExtra(RecognizerIntent.EXTRA_PROMPT, "Say: Hey Kanji, followed by your request")
+                            }
+                            listening = true
+                            speechRecognizer?.startListening(intent)
+                        }
+                    },
+                    enabled = !busy,
+                    colors = ButtonDefaults.buttonColors(containerColor = if (listening) AriseColors.IcyCyan else AriseColors.ElectricBlue, contentColor = AriseColors.Background)
+                ) {
+                    Text(if (listening) "STOP" else "TALK TO KANJI")
+                }
+            }
+            Text(status, color = AriseColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
+            Text("Voice activation is currently tap-to-listen. Background wake-word listening will need a separate, visible opt-in mode.", color = AriseColors.TextMuted, style = MaterialTheme.typography.labelSmall)
+        }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AssistantScreen(
@@ -41,6 +175,8 @@ fun AssistantScreen(
 ) {
     var shareContext by remember { mutableStateOf(true) }
     var input by remember { mutableStateOf("") }
+    val latestReply = messages.lastOrNull { it.role == "assistant" }?.content
+
 
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(
@@ -103,6 +239,12 @@ fun AssistantScreen(
                 }
             }
         }
+
+        KanjiVoiceControls(
+            busy = aiBusy,
+            latestReply = latestReply,
+            onRecognized = { command -> vm.sendAssistantMessage(command, shareContext) }
+        )
 
         HolographicPanel(elevated = true) {
             AriseSectionHeader("System Channel")

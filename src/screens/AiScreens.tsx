@@ -580,9 +580,13 @@ export const AiControlCenterScreen: React.FC = () => {
                         }}
                         className="min-h-[42px] rounded-xl bg-[#080B12] border border-[#42BFFF]/20 px-3 text-xs text-white"
                       >
-                        <option value="gemini">Google Gemini</option>
+                        <option value="gemini">Google AI Studio (Gemini)</option>
                         <option value="anthropic">Anthropic Claude</option>
                         <option value="openai">OpenAI</option>
+                        <option value="openrouter">OpenRouter</option>
+                        <option value="kilo">Kilo Gateway (API key required)</option>
+                        <option value="ovh">OVH AI Endpoints</option>
+                        <option value="aihorde">AI Horde (anonymous)</option>
                       </select>
                       <select
                         value={current.model}

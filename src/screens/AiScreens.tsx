@@ -459,7 +459,12 @@ export const AiControlCenterScreen: React.FC = () => {
 
             <div className="space-y-4">
               {overview.providers.map((p) => {
-                const meta = PROVIDER_META[p.id];
+                const meta = PROVIDER_META[p.id] ?? {
+                  name: typeof p.id === 'string' ? `Unknown provider (${p.id})` : 'Unknown AI provider',
+                  placeholder: 'API key',
+                };
+                const providerKey = p.id as ProviderId;
+                const keyValue = keyInputs[providerKey] ?? '';
                 return (
                   <section key={p.id} className="arise-glass-elevated rounded-2xl p-5 space-y-4">
                     <div className="flex items-start justify-between gap-3">
@@ -491,14 +496,14 @@ export const AiControlCenterScreen: React.FC = () => {
                     <div className="flex gap-2">
                       <input
                         type="password"
-                        value={keyInputs[p.id]}
-                        onChange={(e) => setKeyInputs((prev) => ({ ...prev, [p.id]: e.target.value }))}
+                        value={keyValue}
+                        onChange={(e) => setKeyInputs((prev) => ({ ...prev, [providerKey]: e.target.value }))}
                         placeholder={p.id === 'aihorde' ? 'No API key required' : p.configured ? 'Enter new key to rotate...' : meta.placeholder}
                         className="flex-1 min-h-[44px] rounded-xl bg-[#080B12] border border-[#42BFFF]/20 px-3.5 text-xs text-white"
                       />
                       <button
                         type="button"
-                        disabled={busyProvider === p.id || (!keyInputs[p.id].trim() && p.id !== 'aihorde')}
+                        disabled={busyProvider === p.id || (!keyValue.trim() && p.id !== 'aihorde')}
                         onClick={() => void handleSaveKey(p.id)}
                         className="min-h-[44px] px-4 rounded-xl bg-[#42BFFF] text-[#080B12] font-semibold text-xs disabled:opacity-50"
                       >

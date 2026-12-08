@@ -143,7 +143,7 @@ private fun KanjiVoiceControls(
     }
 
     LaunchedEffect(latestReply, ttsReady) {
-        if (ttsReady && !latestReply.isNullOrBlank()) {
+        if (!wakeMode && ttsReady && !latestReply.isNullOrBlank()) {
             tts?.speak(latestReply, TextToSpeech.QUEUE_FLUSH, null, "kanji_reply")
         }
     }

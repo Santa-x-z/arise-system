@@ -76,12 +76,7 @@ private fun KanjiVoiceControls(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         if (granted) {
-            status = "Microphone ready."
-            if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            } else {
-                startWakeWordService()
-            }
+            status = "Microphone permission granted. Choose TALK TO KANJI or ENABLE HEY KANJI."
         } else {
             status = "Microphone permission was denied. You can still type to Kanji."
         }

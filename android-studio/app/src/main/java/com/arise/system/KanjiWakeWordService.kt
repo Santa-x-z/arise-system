@@ -30,6 +30,7 @@ class KanjiWakeWordService : Service() {
         super.onCreate()
         createNotificationChannel()
         startForeground(NOTIFICATION_ID, buildNotification())
+        sendBroadcast(Intent(ACTION_STATUS).setPackage(packageName).putExtra(EXTRA_ACTIVE, true))
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -141,6 +142,7 @@ class KanjiWakeWordService : Service() {
         try { recognizer?.cancel() } catch (_: Exception) {}
         try { recognizer?.destroy() } catch (_: Exception) {}
         recognizer = null
+        sendBroadcast(Intent(ACTION_STATUS).setPackage(packageName).putExtra(EXTRA_ACTIVE, false))
         super.onDestroy()
     }
 
@@ -150,6 +152,8 @@ class KanjiWakeWordService : Service() {
         const val ACTION_COMMAND = "com.arise.system.KANJI_COMMAND"
         const val EXTRA_COMMAND = "command"
         const val ACTION_STOP = "com.arise.system.KANJI_STOP"
+        const val ACTION_STATUS = "com.arise.system.KANJI_STATUS"
+        const val EXTRA_ACTIVE = "active"
         private const val CHANNEL_ID = "kanji_wake_word"
         private const val NOTIFICATION_ID = 7401
         private const val RESTART_DELAY_MS = 900L

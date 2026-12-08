@@ -372,6 +372,17 @@ class AriseApiClient(
         }
     }
 
+
+    suspend fun callGeminiSpeech(text: String): Result<ByteArray> = withContext(Dispatchers.IO) {
+        runCatching {
+            require(text.isNotBlank()) { "Speech text cannot be empty." }
+            val payload = JSONObject().put("text", text.take(4000)).toString()
+            val response = JSONObject(requestJson("POST", "/api/ai/assistant/speech", payload, requireAuth = true))
+            val encoded = response.getString("audioBase64")
+            android.util.Base64.decode(encoded, android.util.Base64.DEFAULT)
+        }
+    }
+
     suspend fun callAiAssistant(
         message: String,
         history: List<ChatTurnPayload>,

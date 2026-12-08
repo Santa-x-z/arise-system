@@ -43,7 +43,7 @@ declare global {
   }
 }
 
-const VALID_PROVIDERS = new Set<ProviderId>(['gemini', 'anthropic', 'openai']);
+const VALID_PROVIDERS = new Set<ProviderId>(['gemini', 'anthropic', 'openai', 'openrouter', 'kilo', 'ovh', 'aihorde']);
 const VALID_SLOTS = new Set<FeatureSlot>(['coach', 'meals', 'assistant', 'analytics']);
 
 function createRateLimiter(windowMs: number, maxRequests: number) {
@@ -406,7 +406,7 @@ export function createApp() {
           ? req.body.selectedModel.trim()
           : undefined;
 
-      if (apiKey.length < 10 || apiKey.length > 512) {
+      const credential = provider === 'aihorde' && !apiKey ? '0000000000' : apiKey;\n\n      if ((provider !== 'aihorde' && credential.length < 10) || credential.length > 512) {
         res.status(400).json({ error: 'Please provide a valid API key.' });
         return;
       }
@@ -776,20 +776,43 @@ export function createApp() {
           ? `Approved Player Context:\n${JSON.stringify(playerSnapshot)}\n\nPlayer Message: ${message}`
           : message;
 
-        const text = await generateProviderText({
-          provider: creds.provider,
-          apiKey: creds.apiKey,
-          model: creds.model,
-          systemInstruction,
-          prompt,
-          history,
-        });
+        const primary = creds;
+        const overview = await getProviderOverview();
+        const candidates = [
+          primary,
+          ...overview.providers
+            .filter((p) => p.configured && p.id !== primary.provider && p.verified)
+            .map((p) => ({ provider: p.id, model: p.selectedModel, apiKey: '' })),
+        ];
+        let answer: { provider: ProviderId; model: string; text: string } | null = null;
+        let lastError: unknown = null;
 
-        res.json({
-          provider: creds.provider,
-          model: creds.model,
-          text,
-        });
+        for (const candidate of candidates) {
+          try {
+            const apiKey = candidate.apiKey || (candidate.provider === 'aihorde'
+              ? '0000000000'
+              : (await getDecryptedProviderKey(candidate.provider, req.ownerSession!.vaultKey)).apiKey);
+            const text = await generateProviderText({
+              provider: candidate.provider,
+              apiKey,
+              model: candidate.model,
+              systemInstruction,
+              prompt,
+              history,
+            });
+            answer = { provider: candidate.provider, model: candidate.model, text };
+            break;
+          } catch (err) {
+            lastError = err;
+            const retryable = err instanceof ProviderRequestError &&
+              (err.status === 429 || err.status === 502 || err.status === 503 || err.status === 504);
+            if (!retryable) throw err;
+            console.warn(`[ARISE] ${candidate.provider} unavailable; trying next configured provider.`);
+          }
+        }
+
+        if (!answer) throw lastError ?? new Error('No configured AI provider could answer.');
+        res.json(answer);
       } catch (err) {
         handleAiError(err, res);
       }

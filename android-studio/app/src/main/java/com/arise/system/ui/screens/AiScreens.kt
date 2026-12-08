@@ -365,35 +365,37 @@ fun AssistantScreen(
         )
 
         HolographicPanel(elevated = true) {
-            AriseSectionHeader("System Channel")
-            messages.forEach { msg ->
-                val isUser = msg.role == "user"
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = if (isUser) 28.dp else 0.dp, end = if (isUser) 0.dp else 18.dp)
-                        .clip(AriseShapes.SmallCut)
-                        .background(if (isUser) AriseColors.ElectricBlueDim else AriseColors.Background)
-                        .border(
-                            1.dp,
-                            if (isUser) AriseColors.ElectricBlue.copy(alpha = 0.5f) else AriseColors.BorderSubtle,
-                            AriseShapes.SmallCut
-                        )
-                        .padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Text(
-                        text = msg.content,
-                        color = if (isUser) AriseColors.TextPrimary else AriseColors.TextSecondary,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                    if (!msg.meta.isNullOrBlank()) {
-                        Text(msg.meta, color = AriseColors.TextMuted, style = MaterialTheme.typography.labelSmall)
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(modifier = Modifier.size(38.dp).clip(androidx.compose.foundation.shape.CircleShape).background(AriseColors.ElectricBlueDim), contentAlignment = Alignment.Center) {
+                    Text("K", color = AriseColors.IcyCyan, fontWeight = FontWeight.Bold)
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("KANJI", color = AriseColors.TextPrimary, fontWeight = FontWeight.Bold)
+                    Text(if (aiBusy) "typing…" else "AI assistant", color = AriseColors.TextMuted, style = MaterialTheme.typography.labelSmall)
+                }
+                Text("●", color = AriseColors.IcyCyan, style = MaterialTheme.typography.labelSmall)
+            }
+            HorizontalDivider(color = AriseColors.BorderSubtle)
+            Column(modifier = Modifier.fillMaxWidth().heightIn(min = 220.dp, max = 460.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                messages.forEach { msg ->
+                    val isUser = msg.role == "user"
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = if (isUser) Arrangement.End else Arrangement.Start) {
+                        Column(
+                            modifier = Modifier.widthIn(max = 300.dp)
+                                .clip(androidx.compose.foundation.shape.RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = if (isUser) 18.dp else 4.dp, bottomEnd = if (isUser) 4.dp else 18.dp))
+                                .background(if (isUser) AriseColors.ElectricBlueDim else AriseColors.SurfaceSolid)
+                                .padding(horizontal = 13.dp, vertical = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Text(msg.content, color = AriseColors.TextPrimary, style = MaterialTheme.typography.bodyMedium)
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                if (!msg.meta.isNullOrBlank()) Text(msg.meta, color = AriseColors.TextMuted, style = MaterialTheme.typography.labelSmall)
+                                Text(if (isUser) "  ✓✓" else "  KANJI", color = AriseColors.TextMuted, style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
                     }
                 }
-            }
-            if (aiBusy) {
-                Text("System analysis in progress...", color = AriseColors.ElectricBlue, style = MaterialTheme.typography.labelMedium)
+                if (aiBusy) Text("KANJI is typing…", color = AriseColors.IcyCyan, style = MaterialTheme.typography.labelSmall)
             }
         }
 
@@ -401,28 +403,19 @@ fun AssistantScreen(
             AriseStatusBanner(assistantError, isError = true)
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
-                value = input,
-                onValueChange = { input = it },
-                placeholder = { Text("Ask ARISE...") },
-                singleLine = true,
-                colors = ariseTextFieldColors(),
-                modifier = Modifier.weight(1f)
-            )
-            Button(
-                onClick = {
-                    val text = input
-                    input = ""
-                    vm.sendAssistantMessage(text, shareContext)
-                },
-                enabled = !aiBusy && input.isNotBlank(),
-                shape = AriseShapes.SmallCut,
-                colors = ButtonDefaults.buttonColors(containerColor = AriseColors.ElectricBlue, contentColor = AriseColors.Background),
-                modifier = Modifier.size(52.dp),
-                contentPadding = PaddingValues(0.dp)
-            ) {
-                Icon(Icons.Default.Send, contentDescription = "Send", modifier = Modifier.size(18.dp))
+        Row(modifier = Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(28.dp))
+            .background(AriseColors.SurfaceSolid).border(1.dp, AriseColors.BorderSubtle, androidx.compose.foundation.shape.RoundedCornerShape(28.dp))
+            .padding(horizontal = 7.dp, vertical = 5.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(value = input, onValueChange = { input = it }, placeholder = { Text("Message KANJI…") },
+                singleLine = true, colors = ariseTextFieldColors(), modifier = Modifier.weight(1f),
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp))
+            IconButton(onClick = { micTrigger++ }, enabled = !aiBusy, modifier = Modifier.size(44.dp)) {
+                Icon(Icons.Default.Mic, contentDescription = "Speak message", tint = AriseColors.IcyCyan)
+            }
+            IconButton(onClick = { val text = input; input = ""; vm.sendAssistantMessage(text, shareContext) },
+                enabled = !aiBusy && input.isNotBlank(), modifier = Modifier.size(44.dp)) {
+                Icon(Icons.Default.Send, contentDescription = "Send message", tint = AriseColors.IcyCyan)
             }
         }
     }

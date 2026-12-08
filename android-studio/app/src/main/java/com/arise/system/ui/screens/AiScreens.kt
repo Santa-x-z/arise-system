@@ -128,10 +128,28 @@ private fun KanjiVoiceControls(
         tts = TextToSpeech(context) { result ->
             ttsReady = result == TextToSpeech.SUCCESS
             if (result == TextToSpeech.SUCCESS) {
-                tts?.language = Locale("en", "IN")
-                tts?.setPitch(0.82f)
-                tts?.setSpeechRate(0.92f)
-            }
+                val availableVoices = tts?.voices.orEmpty()
+                val preferredVoice = availableVoices
+                    .filter { it.locale.language == "en" && !it.isNetworkConnectionRequired }
+                    .sortedWith(
+                        compareBy<android.speech.tts.Voice> {
+                            when (it.locale.country) {
+                                "IN" -> 0
+                                "GB" -> 1
+                                "US" -> 2
+                                else -> 3
+                            }
+                        }.thenByDescending { it.quality }
+                    )
+                    .firstOrNull()
+                if (preferredVoice != null) {
+                    tts?.voice = preferredVoice
+                } else {
+                    tts?.language = Locale("en", "IN")
+                }
+                // Use a natural pitch and near-normal speaking pace.
+                tts?.setPitch(1.0f)
+                tts?.setSpeechRate(0.98f)
         }
         onDispose {
             speechRecognizer?.destroy()

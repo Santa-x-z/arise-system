@@ -310,7 +310,7 @@ fun AriseAppRoot(vm: AriseViewModel = viewModel()) {
                     AriseDestination.Hydration -> HydrationScreen(profile, hydration, prefs.notificationsEnabled, prefs.hydrationIntervalMin, prefs.workoutReminderHour, vm)
                     AriseDestination.Quests -> QuestsScreen(quests, vm)
                     AriseDestination.Tasks -> TasksScreen(quests, vm)
-                    AriseDestination.Assistant -> AssistantScreen(assistantMessages, vaultUnlocked, aiBusy, assistantError, vm)
+                    AriseDestination.Assistant -> AssistantScreen(assistantMessages, vaultUnlocked, aiBusy, assistantError, vm, onStopGlobalSpeech = { globalTts?.stop() })
                     AriseDestination.AiControl -> AiControlCenterScreen(prefs.apiBaseUrl, ownerStatus, vaultUnlocked, vaultOverview, aiBusy, vaultMessage, vaultError, vm)
                     AriseDestination.Statistics -> StatisticsScreen(profile, workouts, quests, xpLedger, achievements, vm)
                     AriseDestination.Achievements -> AchievementsScreen(achievements)

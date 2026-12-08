@@ -176,7 +176,7 @@ private fun KanjiVoiceControls(
                 }.onFailure {
                     geminiPlayer?.release()
                     geminiPlayer = null
-                    tts?.speak(latestReply, TextToSpeech.QUEUE_FLUSH, null, "kanji_reply_fallback")
+                    if (speechAllowed) tts?.speak(latestReply, TextToSpeech.QUEUE_FLUSH, null, "kanji_reply_fallback")
                 }
             } else if (speechAllowed) {
                 tts?.speak(latestReply, TextToSpeech.QUEUE_FLUSH, null, "kanji_reply_fallback")

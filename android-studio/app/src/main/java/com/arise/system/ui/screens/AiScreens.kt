@@ -10,6 +10,8 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
+import android.media.MediaPlayer
+import java.io.File
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
@@ -26,6 +28,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.VerifiedUser
@@ -53,7 +56,9 @@ private fun KanjiVoiceControls(
     busy: Boolean,
     latestReply: String?,
     onRecognized: (String) -> Unit,
-    onStopGlobalSpeech: () -> Unit
+    onStopGlobalSpeech: () -> Unit,
+    micTrigger: Int,
+    vm: AriseViewModel
 ) {
     val context = LocalContext.current
     var listening by remember { mutableStateOf(false) }
@@ -61,6 +66,7 @@ private fun KanjiVoiceControls(
     var speechRecognizer by remember { mutableStateOf<SpeechRecognizer?>(null) }
     var tts by remember { mutableStateOf<TextToSpeech?>(null) }
     var ttsReady by remember { mutableStateOf(false) }
+    var geminiPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
     var wakeMode by remember {
         mutableStateOf(
             (context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as ActivityManager)
@@ -139,12 +145,56 @@ private fun KanjiVoiceControls(
             tts?.stop()
             tts?.shutdown()
             tts = null
+            runCatching { geminiPlayer?.stop() }
+            geminiPlayer?.release()
+            geminiPlayer = null
         }
     }
 
     LaunchedEffect(latestReply, ttsReady) {
         if (!wakeMode && ttsReady && !latestReply.isNullOrBlank()) {
-            tts?.speak(latestReply, TextToSpeech.QUEUE_FLUSH, null, "kanji_reply")
+            runCatching { geminiPlayer?.stop() }
+            geminiPlayer?.release()
+            geminiPlayer = null
+            val audio = vm.synthesizeKanjiSpeech(latestReply)
+            if (audio != null && audio.isNotEmpty()) {
+                runCatching {
+                    val audioFile = File(context.cacheDir, "kanji_reply.wav")
+                    audioFile.writeBytes(audio)
+                    val player = MediaPlayer()
+                    geminiPlayer = player
+                    player.setDataSource(audioFile.absolutePath)
+                    player.setOnPreparedListener { it.start() }
+                    player.setOnCompletionListener {
+                        it.release()
+                        if (geminiPlayer === it) geminiPlayer = null
+                        audioFile.delete()
+                    }
+                    player.prepareAsync()
+                }.onFailure {
+                    geminiPlayer?.release()
+                    geminiPlayer = null
+                    tts?.speak(latestReply, TextToSpeech.QUEUE_FLUSH, null, "kanji_reply_fallback")
+                }
+            } else {
+                tts?.speak(latestReply, TextToSpeech.QUEUE_FLUSH, null, "kanji_reply_fallback")
+            }
+        }
+    }
+    LaunchedEffect(micTrigger) {
+        if (micTrigger > 0 && !busy && !wakeMode) {
+            val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+            if (!granted) permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            else if (speechRecognizer != null && !listening) {
+                val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-IN")
+                    putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
+                    putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak to KANJI")
+                }
+                listening = true
+                speechRecognizer?.startListening(intent)
+            }
         }
     }
 
@@ -188,6 +238,9 @@ private fun KanjiVoiceControls(
                 OutlinedButton(
                     onClick = {
                         tts?.stop()
+                        runCatching { geminiPlayer?.stop() }
+                        geminiPlayer?.release()
+                        geminiPlayer = null
                         onStopGlobalSpeech()
                         status = "KANJI stopped speaking."
                     },
@@ -236,6 +289,7 @@ fun AssistantScreen(
 ) {
     var shareContext by remember { mutableStateOf(true) }
     var input by remember { mutableStateOf("") }
+    var micTrigger by remember { mutableIntStateOf(0) }
     val latestReply = messages.lastOrNull { it.role == "assistant" }?.content
 
 
@@ -305,7 +359,9 @@ fun AssistantScreen(
             busy = aiBusy,
             latestReply = latestReply,
             onRecognized = { command -> vm.sendAssistantMessage(command, shareContext) },
-            onStopGlobalSpeech = onStopGlobalSpeech
+            onStopGlobalSpeech = onStopGlobalSpeech,
+            micTrigger = micTrigger,
+            vm = vm
         )
 
         HolographicPanel(elevated = true) {

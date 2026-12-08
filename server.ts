@@ -119,12 +119,22 @@ async function generateWithFailover(params: {
   history?: ChatTurn[];
   jsonMode?: boolean;
 }): Promise<{ provider: ProviderId; model: string; text: string }> {
-  const primary = await resolveFeatureCredentials(params.slot, params.vaultKey);
   const overview = await getProviderOverview();
+  let primary: { provider: ProviderId; model: string; apiKey: string } | null = null;
+  try {
+    primary = await resolveFeatureCredentials(params.slot, params.vaultKey);
+  } catch {
+    const firstReady = overview.providers.find((p) => p.configured && p.verified);
+    if (firstReady) {
+      const stored = await getDecryptedProviderKey(firstReady.id, params.vaultKey);
+      primary = { provider: firstReady.id, model: firstReady.selectedModel, apiKey: stored.apiKey };
+    }
+  }
+  if (!primary) throw new Error('No configured and verified AI provider is available. Configure and test at least one provider.');
   const candidates = [
     primary,
     ...overview.providers
-      .filter((p) => p.configured && p.verified && p.id !== primary.provider)
+      .filter((p) => p.configured && p.verified && p.id !== primary!.provider)
       .map((p) => ({ provider: p.id, model: p.selectedModel, apiKey: '' })),
   ];
   let lastError: unknown = null;
@@ -681,11 +691,6 @@ export function createApp() {
             ? req.body.question.slice(0, 1200)
             : '';
 
-        const creds = await resolveFeatureCredentials(
-          'coach',
-          req.ownerSession!.vaultKey,
-        );
-
         const systemInstruction =
           'You are the ARISE Fitness Coach. Be calm, analytical, concise, and safety-first. Never prescribe exercising through sharp pain or extreme volume. Provide beginner-friendly form cues even for advanced bodyweight progressions.';
 
@@ -747,11 +752,6 @@ export function createApp() {
 
         const maxMinutes = Number(req.body?.maxMinutes) || 25;
 
-        const creds = await resolveFeatureCredentials(
-          'meals',
-          req.ownerSession!.vaultKey,
-        );
-
         const systemInstruction =
           'You are the ARISE Nutrition Advisor. Prioritize ingredients the user actually has on hand. Provide balanced, wholesome, age-appropriate meal ideas. Never recommend crash diets, extreme calorie deficits, or unsafe restrictions. Return valid JSON only.';
 
@@ -812,11 +812,6 @@ export function createApp() {
           req.body.playerSnapshot
             ? req.body.playerSnapshot
             : null;
-
-        const creds = await resolveFeatureCredentials(
-          'assistant',
-          req.ownerSession!.vaultKey,
-        );
 
         const systemInstruction =
           'You are the ARISE System Assistant: calm, intelligent, analytical, concise, and subtly mysterious without ever being insulting, manipulative, or threatening. Help with training, nutrition, daily quests, tasks, and interpreting user progress based strictly on the approved player snapshot provided.';

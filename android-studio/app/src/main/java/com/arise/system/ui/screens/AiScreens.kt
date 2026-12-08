@@ -52,7 +52,8 @@ import com.arise.system.ui.components.*
 private fun KanjiVoiceControls(
     busy: Boolean,
     latestReply: String?,
-    onRecognized: (String) -> Unit
+    onRecognized: (String) -> Unit,
+    onStopGlobalSpeech: () -> Unit
 ) {
     val context = LocalContext.current
     var listening by remember { mutableStateOf(false) }
@@ -184,6 +185,16 @@ private fun KanjiVoiceControls(
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedButton(
+                    onClick = {
+                        tts?.stop()
+                        onStopGlobalSpeech()
+                        status = "KANJI stopped speaking."
+                    },
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = AriseColors.IcyCyan)
+                ) {
+                    Text("STOP SPEAKING")
+                }
                 Button(
                     onClick = {
                         if (wakeMode) {
@@ -220,7 +231,8 @@ fun AssistantScreen(
     vaultUnlocked: Boolean,
     aiBusy: Boolean,
     assistantError: String?,
-    vm: AriseViewModel
+    vm: AriseViewModel,
+    onStopGlobalSpeech: () -> Unit
 ) {
     var shareContext by remember { mutableStateOf(true) }
     var input by remember { mutableStateOf("") }
@@ -292,7 +304,8 @@ fun AssistantScreen(
         KanjiVoiceControls(
             busy = aiBusy,
             latestReply = latestReply,
-            onRecognized = { command -> vm.sendAssistantMessage(command, shareContext) }
+            onRecognized = { command -> vm.sendAssistantMessage(command, shareContext) },
+            onStopGlobalSpeech = onStopGlobalSpeech
         )
 
         HolographicPanel(elevated = true) {

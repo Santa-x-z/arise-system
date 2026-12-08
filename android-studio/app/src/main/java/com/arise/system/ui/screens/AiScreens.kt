@@ -67,6 +67,7 @@ private fun KanjiVoiceControls(
     var tts by remember { mutableStateOf<TextToSpeech?>(null) }
     var ttsReady by remember { mutableStateOf(false) }
     var geminiPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
+    var speechAllowed by remember { mutableStateOf(true) }
     var wakeMode by remember {
         mutableStateOf(
             (context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as ActivityManager)
@@ -156,8 +157,9 @@ private fun KanjiVoiceControls(
             runCatching { geminiPlayer?.stop() }
             geminiPlayer?.release()
             geminiPlayer = null
+            speechAllowed = true
             val audio = vm.synthesizeKanjiSpeech(latestReply)
-            if (audio != null && audio.isNotEmpty()) {
+            if (speechAllowed && audio != null && audio.isNotEmpty()) {
                 runCatching {
                     val audioFile = File(context.cacheDir, "kanji_reply.wav")
                     audioFile.writeBytes(audio)
@@ -176,7 +178,7 @@ private fun KanjiVoiceControls(
                     geminiPlayer = null
                     tts?.speak(latestReply, TextToSpeech.QUEUE_FLUSH, null, "kanji_reply_fallback")
                 }
-            } else {
+            } else if (speechAllowed) {
                 tts?.speak(latestReply, TextToSpeech.QUEUE_FLUSH, null, "kanji_reply_fallback")
             }
         }
@@ -237,6 +239,7 @@ private fun KanjiVoiceControls(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedButton(
                     onClick = {
+                        speechAllowed = false
                         tts?.stop()
                         runCatching { geminiPlayer?.stop() }
                         geminiPlayer?.release()

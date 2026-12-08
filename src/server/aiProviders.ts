@@ -128,37 +128,6 @@ export async function discoverModelsLive(provider: ProviderId, apiKey: string): 
     return models;
   }
 
-  if (provider === 'openrouter' || provider === 'kilo' || provider === 'ovh' || provider === 'aihorde') {
-    const baseUrls: Record<Exclude<ProviderId, 'gemini' | 'anthropic' | 'openai'>, string> = {
-      openrouter: 'https://openrouter.ai/api/v1',
-      kilo: 'https://ai-gateway.kilo.ai/api/v1',
-      ovh: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1',
-      aihorde: 'https://oai.aihorde.net/v1',
-    };
-    const messages = [
-      { role: 'system', content: systemInstruction },
-      ...history.map((turn) => ({ role: turn.role, content: turn.content })),
-      { role: 'user', content: prompt },
-    ];
-    const headers: Record<string, string> = { 'content-type': 'application/json' };
-    if (apiKey.trim()) headers.Authorization = `Bearer ${apiKey}`;
-    if (provider === 'openrouter') {
-      headers['HTTP-Referer'] = 'https://arise-system-kub4.onrender.com';
-      headers['X-Title'] = 'ARISE';
-    }
-    const res = await fetch(`${baseUrls[provider]}/chat/completions`, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({ model, messages, max_tokens: provider === 'aihorde' ? 512 : 1800, ...(jsonMode ? { response_format: { type: 'json_object' } } : {}) }),
-      signal: AbortSignal.timeout(provider === 'aihorde' ? 90000 : 30000),
-    });
-    if (!res.ok) throw mapHttpError(provider, res.status, await res.text().catch(() => ''));
-    const data = await res.json() as { choices?: Array<{ message?: { content?: string } }> };
-    const text = data.choices?.[0]?.message?.content?.trim();
-    if (!text) throw new ProviderRequestError(502, 'EMPTY_RESPONSE', `${provider} returned an empty response.`);
-    return text;
-  }
-
   if (provider === 'anthropic') {
     const res = await fetch('https://api.anthropic.com/v1/models', {
       method: 'GET',
@@ -276,6 +245,45 @@ export async function generateProviderText(params: {
       }
       throw new ProviderRequestError(502, 'GEMINI_ERROR', msg.slice(0, 220));
     }
+  }
+
+  if (provider === 'openrouter' || provider === 'kilo' || provider === 'ovh' || provider === 'aihorde') {
+    const baseUrls: Record<'openrouter' | 'kilo' | 'ovh' | 'aihorde', string> = {
+      openrouter: 'https://openrouter.ai/api/v1',
+      kilo: 'https://ai-gateway.kilo.ai/api/v1',
+      ovh: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1',
+      aihorde: 'https://oai.aihorde.net/v1',
+    };
+    const messages = [
+      { role: 'system', content: systemInstruction },
+      ...history.map((turn) => ({ role: turn.role, content: turn.content })),
+      { role: 'user', content: prompt },
+    ];
+    const headers: Record<string, string> = { 'content-type': 'application/json' };
+    if (apiKey.trim()) headers.Authorization = `Bearer ${apiKey}`;
+    if (provider === 'openrouter') {
+      headers['HTTP-Referer'] = 'https://arise-system-kub4.onrender.com';
+      headers['X-Title'] = 'ARISE';
+    }
+    const res = await fetch(`${baseUrls[provider]}/chat/completions`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        model,
+        messages,
+        max_tokens: provider === 'aihorde' ? 512 : 1800,
+        ...(jsonMode ? { response_format: { type: 'json_object' } } : {}),
+      }),
+      signal: AbortSignal.timeout(provider === 'aihorde' ? 90000 : 30000),
+    });
+    if (!res.ok) {
+      const detail = await res.text().catch(() => '');
+      throw mapHttpError(provider, res.status, detail);
+    }
+    const data = await res.json() as { choices?: Array<{ message?: { content?: string } }> };
+    const text = data.choices?.[0]?.message?.content?.trim();
+    if (!text) throw new ProviderRequestError(502, 'EMPTY_RESPONSE', `${provider} returned an empty response.`);
+    return text;
   }
 
   if (provider === 'anthropic') {

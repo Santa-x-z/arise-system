@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.os.Build
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -35,6 +36,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import com.arise.system.KanjiWakeWordService
 import com.arise.system.network.OwnerStatusResponse
 import com.arise.system.network.VaultOverview
 import com.arise.system.theme.AriseColors
@@ -56,12 +58,30 @@ private fun KanjiVoiceControls(
     var speechRecognizer by remember { mutableStateOf<SpeechRecognizer?>(null) }
     var tts by remember { mutableStateOf<TextToSpeech?>(null) }
     var ttsReady by remember { mutableStateOf(false) }
+    var wakeMode by remember { mutableStateOf(false) }
+
+    val startWakeWordService = {
+        ContextCompat.startForegroundService(context, Intent(context, KanjiWakeWordService::class.java))
+        wakeMode = true
+        status = "Hey Kanji mode is active. Use the ongoing notification to stop listening."
+    }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) startWakeWordService()
+        else status = "Notification permission is needed so Android can clearly show when KANJI is listening."
+    }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         if (granted) {
-            status = "Microphone ready. Tap again to speak."
+            status = "Microphone ready."
+            if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+                startWakeWordService()
+            }
         } else {
             status = "Microphone permission was denied. You can still type to Kanji."
         }
@@ -141,7 +161,7 @@ private fun KanjiVoiceControls(
                             speechRecognizer?.stopListening()
                             listening = false
                             status = "Voice input stopped."
-                        } else if (!busy && speechRecognizer != null) {
+                        } else if (!busy && !wakeMode && speechRecognizer != null) {
                             val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                                 putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-IN")
@@ -152,14 +172,38 @@ private fun KanjiVoiceControls(
                             speechRecognizer?.startListening(intent)
                         }
                     },
-                    enabled = !busy,
+                    enabled = !busy && !wakeMode,
                     colors = ButtonDefaults.buttonColors(containerColor = if (listening) AriseColors.IcyCyan else AriseColors.ElectricBlue, contentColor = AriseColors.Background)
                 ) {
                     Text(if (listening) "STOP" else "TALK TO KANJI")
                 }
             }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Button(
+                    onClick = {
+                        if (wakeMode) {
+                            context.stopService(Intent(context, KanjiWakeWordService::class.java))
+                            wakeMode = false
+                            status = "Hey Kanji mode stopped. The microphone is off."
+                        } else {
+                            val micGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+                            if (!micGranted) permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                            else if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            } else {
+                                startWakeWordService()
+                            }
+                        }
+                    },
+                    enabled = !busy,
+                    colors = ButtonDefaults.buttonColors(containerColor = if (wakeMode) AriseColors.IcyCyan else AriseColors.SurfaceSolid, contentColor = if (wakeMode) AriseColors.Background else AriseColors.IcyCyan)
+                ) {
+                    Text(if (wakeMode) "STOP HEY KANJI" else "ENABLE HEY KANJI")
+                }
+                Text(if (wakeMode) "Listening mode on" else "Wake word off", color = AriseColors.TextMuted, style = MaterialTheme.typography.labelSmall)
+            }
             Text(status, color = AriseColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
-            Text("Voice activation is currently tap-to-listen. Background wake-word listening will need a separate, visible opt-in mode.", color = AriseColors.TextMuted, style = MaterialTheme.typography.labelSmall)
+            Text("Wake-word mode uses a visible ongoing Android notification with a Stop action. Only phrases starting with “Hey Kanji” or “Kanji” are sent to ARISE. Tap-to-talk is paused while wake-word mode is on.", color = AriseColors.TextMuted, style = MaterialTheme.typography.labelSmall)
         }
     }
 }

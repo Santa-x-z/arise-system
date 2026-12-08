@@ -56,7 +56,9 @@ function mapHttpError(provider: ProviderId, status: number, detail: string): Pro
   if (status === 401 || status === 403) {
     return new ProviderRequestError(401, 'INVALID_API_KEY', `${provider} rejected the API key. Please verify credentials in AI Control Center.`);
   }
-  if (status === 503) {\n    return new ProviderRequestError(503, 'PROVIDER_BUSY', `${provider} is temporarily busy. Trying the next configured provider may help.`);\n  }\n  if (status === 404) {
+  if (status === 503) {
+    return new ProviderRequestError(503, 'PROVIDER_BUSY', `${provider} is temporarily busy. Trying the next configured provider may help.`);
+  }\n  if (status === 404) {
     return new ProviderRequestError(404, 'MODEL_UNAVAILABLE', `${provider} model was not found or is unavailable for this account.`);
   }
   if (status === 429) {

@@ -5,6 +5,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.app.ActivityManager
+import android.speech.tts.TextToSpeech
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -28,6 +30,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.util.Locale
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.arise.system.KanjiWakeWordService
 import com.arise.system.theme.AriseColors
@@ -55,17 +58,53 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun AriseAppRoot(vm: AriseViewModel = viewModel()) {
     val context = androidx.compose.ui.platform.LocalContext.current
+    var kanjiWakeActive by remember {
+        mutableStateOf(
+            (context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager)
+                .getRunningServices(Int.MAX_VALUE)
+                .any { it.service.className == KanjiWakeWordService::class.java.name }
+        )
+    }
+    var globalTts by remember { mutableStateOf<TextToSpeech?>(null) }
+    var globalTtsReady by remember { mutableStateOf(false) }
+
+    DisposableEffect(context, kanjiWakeActive) {
+        if (kanjiWakeActive) {
+            globalTts = TextToSpeech(context) { result ->
+                globalTtsReady = result == TextToSpeech.SUCCESS
+                if (result == TextToSpeech.SUCCESS) {
+                    globalTts?.language = Locale("en", "IN")
+                    globalTts?.setPitch(0.82f)
+                    globalTts?.setSpeechRate(0.92f)
+                }
+            }
+        }
+        onDispose {
+            globalTts?.stop()
+            globalTts?.shutdown()
+            globalTts = null
+            globalTtsReady = false
+        }
+    }
 
     DisposableEffect(context, vm) {
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context?, intent: Intent?) {
-                if (intent?.action == KanjiWakeWordService.ACTION_COMMAND) {
-                    val command = intent.getStringExtra(KanjiWakeWordService.EXTRA_COMMAND).orEmpty()
-                    vm.sendAssistantMessage(command.ifBlank { "Hey Kanji" }, true)
+                when (intent?.action) {
+                    KanjiWakeWordService.ACTION_COMMAND -> {
+                        val command = intent.getStringExtra(KanjiWakeWordService.EXTRA_COMMAND).orEmpty()
+                        vm.sendAssistantMessage(command.ifBlank { "Hey Kanji" }, true)
+                    }
+                    KanjiWakeWordService.ACTION_STATUS -> {
+                        kanjiWakeActive = intent.getBooleanExtra(KanjiWakeWordService.EXTRA_ACTIVE, false)
+                    }
                 }
             }
         }
-        val filter = IntentFilter(KanjiWakeWordService.ACTION_COMMAND)
+        val filter = IntentFilter().apply {
+            addAction(KanjiWakeWordService.ACTION_COMMAND)
+            addAction(KanjiWakeWordService.ACTION_STATUS)
+        }
         ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
         onDispose { context.unregisterReceiver(receiver) }
     }
@@ -93,6 +132,16 @@ fun AriseAppRoot(vm: AriseViewModel = viewModel()) {
     val generatedMeals by vm.generatedMeals.collectAsState()
     val mealError by vm.mealError.collectAsState()
     val assistantMessages by vm.assistantMessages.collectAsState()
+    val latestAssistantReply = assistantMessages.lastOrNull { it.role == "assistant" }?.content
+    var lastSpokenReply by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(latestAssistantReply, kanjiWakeActive, globalTtsReady) {
+        if (latestAssistantReply != null && latestAssistantReply != lastSpokenReply) {
+            lastSpokenReply = latestAssistantReply
+            if (kanjiWakeActive && globalTtsReady) {
+                globalTts?.speak(latestAssistantReply, TextToSpeech.QUEUE_FLUSH, null, "kanji_global_reply")
+            }
+        }
+    }
     val assistantError by vm.assistantError.collectAsState()
 
     var showMoreSheet by remember { mutableStateOf(false) }

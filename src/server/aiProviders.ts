@@ -54,7 +54,7 @@ export class ProviderRequestError extends Error {
 
 function mapHttpError(provider: ProviderId, status: number, detail: string): ProviderRequestError {
   if (status === 401 || status === 403) {
-    return new ProviderRequestError(401, 'INVALID_API_KEY', `${provider} rejected the API key. Please verify credentials in AI Control Center.`);
+    return new ProviderRequestError(502, 'INVALID_API_KEY', `${provider} rejected the API key. Please verify credentials in AI Control Center.`);
   }
   if (status === 503) {
     return new ProviderRequestError(503, 'PROVIDER_BUSY', `${provider} is temporarily busy. Trying the next configured provider may help.`);

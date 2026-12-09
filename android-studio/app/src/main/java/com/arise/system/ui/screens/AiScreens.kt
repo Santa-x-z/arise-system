@@ -409,6 +409,10 @@ private val PROVIDER_LABELS = mapOf(
     "gemini" to ("Google Gemini" to "AIza..."),
     "anthropic" to ("Anthropic Claude" to "sk-ant-..."),
     "openai" to ("OpenAI" to "sk-..."),
+    "openrouter" to ("OpenRouter" to "sk-or-..."),
+    "kilo" to ("Kilo Gateway" to "API key..."),
+    "ovh" to ("OVH AI Endpoints" to "API key..."),
+    "aihorde" to ("AI Horde" to "API key (optional)..."),
     "groq" to ("Groq" to "gsk_..."),
     "sambanova" to ("SambaNova" to "API key..."),
     "zai" to ("Z.ai / GLM" to "API key..."),
@@ -445,7 +449,7 @@ fun AiControlCenterScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text("AI Control Center", color = AriseColors.TextPrimary, style = MaterialTheme.typography.headlineMedium)
+                Text("API & AI Provider Center", color = AriseColors.TextPrimary, style = MaterialTheme.typography.headlineMedium)
                 Text("AES-256-GCM server vault & live model discovery", color = AriseColors.TextMuted, style = MaterialTheme.typography.bodySmall)
             }
             if (vaultUnlocked) {
@@ -545,9 +549,9 @@ fun AiControlCenterScreen(
             }
         } else if (vaultOverview != null) {
             HolographicPanel {
-                AriseSectionHeader("Default AI Provider")
+                AriseSectionHeader("Default API Provider")
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("gemini" to "Gemini", "anthropic" to "Claude", "openai" to "OpenAI", "groq" to "Groq", "sambanova" to "SambaNova", "zai" to "Z.ai", "vercel" to "Vercel").forEach { (id, lbl) ->
+                    listOf("gemini" to "Gemini", "anthropic" to "Claude", "openai" to "OpenAI", "openrouter" to "OpenRouter", "kilo" to "Kilo", "ovh" to "OVH", "aihorde" to "AI Horde", "groq" to "Groq", "sambanova" to "SambaNova", "zai" to "Z.ai", "vercel" to "Vercel").forEach { (id, lbl) ->
                         val selected = vaultOverview.defaultProvider == id
                         Box(
                             modifier = Modifier
@@ -678,7 +682,7 @@ fun AiControlCenterScreen(
             }
 
             HolographicPanel {
-                AriseSectionHeader("Per-Feature Routing")
+                AriseSectionHeader("AI Feature Routing")
                 listOf(
                     "coach" to "Fitness Coach",
                     "meals" to "AI Meal Generator",
@@ -702,7 +706,7 @@ fun AiControlCenterScreen(
                     ) {
                         Text(label, color = AriseColors.TextPrimary, style = MaterialTheme.typography.titleMedium)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            listOf("gemini" to "Gemini", "anthropic" to "Claude", "openai" to "OpenAI", "groq" to "Groq", "sambanova" to "SambaNova", "zai" to "Z.ai", "vercel" to "Vercel").forEach { (pId, pLbl) ->
+                            listOf("gemini" to "Gemini", "anthropic" to "Claude", "openai" to "OpenAI", "openrouter" to "OpenRouter", "kilo" to "Kilo", "ovh" to "OVH", "aihorde" to "AI Horde", "groq" to "Groq", "sambanova" to "SambaNova", "zai" to "Z.ai", "vercel" to "Vercel").forEach { (pId, pLbl) ->
                                 val selected = currentProv == pId
                                 Box(
                                     modifier = Modifier

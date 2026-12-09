@@ -1,3 +1,4 @@
+# Builds the current main-branch Android source and publishes a downloadable debug APK.
 name: Android APK
 
 on:

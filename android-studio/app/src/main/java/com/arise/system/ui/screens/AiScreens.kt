@@ -408,10 +408,15 @@ fun AssistantScreen(
 private val PROVIDER_LABELS = mapOf(
     "gemini" to ("Google Gemini" to "AIza..."),
     "anthropic" to ("Anthropic Claude" to "sk-ant-..."),
-    "openai" to ("OpenAI" to "sk-...")
+    "openai" to ("OpenAI" to "sk-..."),
+    "groq" to ("Groq" to "gsk_..."),
+    "sambanova" to ("SambaNova" to "API key..."),
+    "zai" to ("Z.ai / GLM" to "API key..."),
+    "vercel" to ("Vercel AI Gateway" to "API key...")
 )
 
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 fun AiControlCenterScreen(
     apiBaseUrl: String,
     ownerStatus: OwnerStatusResponse?,
@@ -424,9 +429,7 @@ fun AiControlCenterScreen(
 ) {
     var passcode by remember { mutableStateOf("") }
     var serverUrlInput by remember(apiBaseUrl) { mutableStateOf(apiBaseUrl) }
-    var geminiKey by remember { mutableStateOf("") }
-    var anthropicKey by remember { mutableStateOf("") }
-    var openaiKey by remember { mutableStateOf("") }
+    var providerKeys by remember { mutableStateOf(emptyMap<String, String>()) }
 
     LaunchedEffect(vaultUnlocked) {
         vm.refreshOwnerStatus()
@@ -543,12 +546,12 @@ fun AiControlCenterScreen(
         } else if (vaultOverview != null) {
             HolographicPanel {
                 AriseSectionHeader("Default AI Provider")
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    listOf("gemini" to "Gemini", "anthropic" to "Claude", "openai" to "OpenAI").forEach { (id, lbl) ->
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("gemini" to "Gemini", "anthropic" to "Claude", "openai" to "OpenAI", "groq" to "Groq", "sambanova" to "SambaNova", "zai" to "Z.ai", "vercel" to "Vercel").forEach { (id, lbl) ->
                         val selected = vaultOverview.defaultProvider == id
                         Box(
                             modifier = Modifier
-                                .weight(1f)
+                                .width(104.dp)
                                 .height(42.dp)
                                 .clip(AriseShapes.SmallCut)
                                 .background(if (selected) AriseColors.ElectricBlue else AriseColors.Background)
@@ -568,18 +571,8 @@ fun AiControlCenterScreen(
 
             vaultOverview.providers.forEach { p ->
                 val (displayName, placeholder) = PROVIDER_LABELS[p.id] ?: (p.id to "API Key...")
-                val keyText = when (p.id) {
-                    "gemini" -> geminiKey
-                    "anthropic" -> anthropicKey
-                    else -> openaiKey
-                }
-                val setKeyText: (String) -> Unit = { v ->
-                    when (p.id) {
-                        "gemini" -> geminiKey = v
-                        "anthropic" -> anthropicKey = v
-                        else -> openaiKey = v
-                    }
-                }
+                val keyText = providerKeys[p.id].orEmpty()
+                val setKeyText: (String) -> Unit = { v -> providerKeys = providerKeys + (p.id to v) }
                 var modelMenuExpanded by remember(p.id) { mutableStateOf(false) }
 
                 HolographicPanel(elevated = true) {
@@ -709,7 +702,7 @@ fun AiControlCenterScreen(
                     ) {
                         Text(label, color = AriseColors.TextPrimary, style = MaterialTheme.typography.titleMedium)
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                            listOf("gemini" to "Gemini", "anthropic" to "Claude", "openai" to "OpenAI").forEach { (pId, pLbl) ->
+                            listOf("gemini" to "Gemini", "anthropic" to "Claude", "openai" to "OpenAI", "groq" to "Groq", "sambanova" to "SambaNova", "zai" to "Z.ai", "vercel" to "Vercel").forEach { (pId, pLbl) ->
                                 val selected = currentProv == pId
                                 Box(
                                     modifier = Modifier

@@ -233,7 +233,7 @@ fun AriseAppRoot(vm: AriseViewModel = viewModel()) {
                                     modifier = Modifier.size(14.dp)
                                 )
                                 Text(
-                                    text = if (vaultUnlocked) "AI READY" else "VAULT",
+                                    text = if (vaultUnlocked) "API READY" else "API",
                                     color = if (vaultUnlocked) AriseColors.IcyCyan else AriseColors.TextMuted,
                                     style = MaterialTheme.typography.labelSmall
                                 )
@@ -346,7 +346,7 @@ fun AriseAppRoot(vm: AriseViewModel = viewModel()) {
                         Triple("AI Meal Generator", Icons.Default.AutoAwesome, AriseDestination.MealGenerator),
                         Triple("Hydration Tracker", Icons.Default.WaterDrop, AriseDestination.Hydration),
                         Triple("Task Manager", Icons.Default.Checklist, AriseDestination.Tasks),
-                        Triple("AI Control Center (Vault)", Icons.Default.Security, AriseDestination.AiControl),
+                        Triple("API Keys & AI Providers", Icons.Default.Security, AriseDestination.AiControl),
                         Triple("Achievements", Icons.Default.EmojiEvents, AriseDestination.Achievements),
                         Triple("Settings & Backup", Icons.Default.Settings, AriseDestination.Settings)
                     )

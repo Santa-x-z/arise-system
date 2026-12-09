@@ -86,6 +86,12 @@ data class ChatTurnPayload(
     val content: String
 )
 
+class ApiException(
+    val status: Int,
+    val code: String?,
+    message: String
+) : Exception(message)
+
 class AriseApiClient(
     initialBaseUrl: String = BuildConfig.ARISE_API_BASE_URL
 ) {
@@ -522,13 +528,18 @@ class AriseApiClient(
         val stream = if (status in 200..299) conn.inputStream else conn.errorStream
         val text = if (stream != null) BufferedReader(InputStreamReader(stream)).use { it.readText() } else ""
 
-        if (status == 401 && requireAuth) {
-            ownerBearerToken = null
-        }
-
         if (status !in 200..299) {
-            val errMsg = runCatching { JSONObject(text).optString("error", text) }.getOrDefault(text)
-            throw IllegalStateException(errMsg.ifBlank { "Request failed ($status)" })
+            val errorJson = runCatching { JSONObject(text) }.getOrNull()
+            val errorCode = errorJson?.optString("code")?.takeIf { it.isNotBlank() }
+            val errMsg = errorJson?.optString("error", text) ?: text
+            if (requireAuth && errorCode == "OWNER_SESSION_REQUIRED") {
+                ownerBearerToken = null
+            }
+            throw ApiException(
+                status = status,
+                code = errorCode,
+                message = errMsg.ifBlank { "Request failed ($status)" }
+            )
         }
         return text
     }

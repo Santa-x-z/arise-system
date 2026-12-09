@@ -44,7 +44,7 @@ class SpeechController(
         requestJob = scope.launch {
             val audio = withTimeoutOrNull(7_000L) { synthesize(text) }
             if (requestGeneration != generation) return@launch
-            if (audio.isNullOrEmpty() || !isWave(audio)) {
+            if (audio == null || audio.isEmpty() || !isWave(audio)) {
                 fallback(text)
                 return@launch
             }

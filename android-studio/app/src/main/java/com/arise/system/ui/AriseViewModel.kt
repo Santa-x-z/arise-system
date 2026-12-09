@@ -48,7 +48,7 @@ enum class AriseDestination(val label: String) {
     Quests("Quests"),
     Tasks("Tasks"),
     Assistant("Chat"),
-    AiControl("AI Control Center"),
+    AiControl("API & AI Providers"),
     Statistics("Stats"),
     Achievements("Achievements"),
     Settings("Settings")

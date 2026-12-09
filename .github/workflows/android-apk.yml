@@ -1,0 +1,42 @@
+name: ARISE Android APK
+
+on:
+  push:
+    branches:
+      - fix/review-round-1
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build debug APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+          cache-dependency-path: android-studio/**/*.gradle*
+
+      - name: Make Gradle wrapper executable
+        run: chmod +x ./gradlew
+        working-directory: android-studio
+
+      - name: Build debug APK
+        run: ./gradlew assembleDebug --stacktrace
+        working-directory: android-studio
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: arise-debug-apk
+          path: android-studio/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14

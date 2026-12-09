@@ -261,6 +261,10 @@ export async function generateProviderText(params: {
       kilo: 'https://ai-gateway.kilo.ai/api/v1',
       ovh: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1',
       aihorde: 'https://oai.aihorde.net/v1',
+      groq: 'https://api.groq.com/openai/v1',
+      sambanova: 'https://api.sambanova.ai/v1',
+      zai: 'https://api.z.ai/api/paas/v4',
+      vercel: 'https://ai-gateway.vercel.sh/v1',
     };
     const messages = [
       { role: 'system', content: systemInstruction },

@@ -875,13 +875,13 @@ export function createApp() {
                 text,
                 annotations: [{
                   type: 'speech_metadata',
-                  style: 'An original, polished cinematic AI assistant voice: masculine, smooth, resonant low-mid register, refined British English pronunciation, crisp consonants, measured unhurried pacing, subtle natural pauses, composed confidence, understated warmth, precise diction, and restrained dry wit. Sound like a real professional speaking in a quiet studio. Never imitate any existing character or actor; avoid exaggerated drama, synthetic monotone, breathiness, or a sales-presenter delivery.',
+                  style: 'A natural, clear adult masculine speaking voice with a warm low-mid register and neutral British English pronunciation. Speak like a thoughtful, highly articulate person in a quiet room: conversational, relaxed, steady, and assured. Use natural sentence rhythm, varied intonation, clean consonants, and brief pauses only where they belong. Keep the delivery warm and composed, not theatrical. Avoid an exaggerated deep voice, robotic pacing, breathiness, announcer cadence, or dramatic emphasis. Never imitate a real person or fictional character.',
                 }],
               }],
             }],
             response_format: { type: 'audio', mime_type: 'audio/wav', sample_rate: 24000 },
             generation_config: {
-              speech_config: [{ voice: process.env.GEMINI_TTS_VOICE?.trim() || 'Algieba' }],
+              speech_config: [{ voice: process.env.GEMINI_TTS_VOICE?.trim() || 'Charon' }],
             },
           }),
           signal: AbortSignal.timeout(15000),

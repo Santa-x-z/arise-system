@@ -302,7 +302,7 @@ export async function getProviderOverview() {
   const vault = await readVault();
 
   const providerList: ProviderId[] = [
-    'gemini', 'anthropic', 'openai', 'openrouter', 'kilo', 'ovh', 'aihorde',
+    'gemini', 'anthropic', 'openai', 'openrouter', 'kilo', 'ovh', 'aihorde', 'groq', 'sambanova', 'zai', 'vercel',
   ];
 
   const providers = providerList.map((id) => {

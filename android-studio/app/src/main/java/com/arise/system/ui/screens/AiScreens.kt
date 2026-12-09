@@ -476,7 +476,11 @@ private val PROVIDER_LABELS = mapOf(
     "openrouter" to ProviderUiInfo("OpenRouter", "sk-or-...", "Multi-provider model gateway"),
     "kilo" to ProviderUiInfo("Kilo Gateway", "API key...", "Kilo AI model gateway"),
     "ovh" to ProviderUiInfo("OVHcloud AI", "API key...", "OVH AI Endpoints"),
-    "aihorde" to ProviderUiInfo("AI Horde", "No key required", "Community-hosted models · shared queue", keyRequired = false)
+    "aihorde" to ProviderUiInfo("AI Horde", "No key required", "Community-hosted models · shared queue", keyRequired = false),
+    "groq" to ProviderUiInfo("Groq", "gsk_...", "Fast inference · Groq API"),
+    "sambanova" to ProviderUiInfo("SambaNova Cloud", "API key...", "SambaCloud inference API"),
+    "zai" to ProviderUiInfo("Z.ai · GLM", "API key...", "GLM models · Z.ai API"),
+    "vercel" to ProviderUiInfo("Vercel AI Gateway", "API key...", "Multi-provider model gateway · Vercel")
 )
 
 @Composable

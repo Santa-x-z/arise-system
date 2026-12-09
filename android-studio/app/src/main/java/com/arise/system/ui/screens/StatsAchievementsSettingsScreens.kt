@@ -59,6 +59,26 @@ fun StatisticsScreen(
     }
     val maxXp = remember(last7) { maxOf(200, last7.maxOfOrNull { it.second } ?: 200) }
 
+    val radarStats = remember(workouts, quests, xpLedger, achievements) {
+        val days = RpgEngine.lastNDates(30).toSet()
+        val recentWorkouts = workouts.filter { it.dateKey in days }
+        val workoutDays = recentWorkouts.map { it.dateKey }.distinct().size
+        val sessions = recentWorkouts.size
+        val sets = recentWorkouts.sumOf { it.completedSets }
+        val completed = quests.count { it.completed }
+        val questPct = if (quests.isEmpty()) 0f else completed.toFloat() / quests.size
+        val xp = xpLedger.filter { it.dateKey in days }.sumOf { it.xp }
+        val scale: (Float) -> Float = { it.coerceIn(0f, 100f) }
+        listOf(
+            "Sessions" to scale(sessions / 12f * 100f),
+            "Training volume" to scale(sets / 120f * 100f),
+            "Quest completion" to scale(questPct * 100f),
+            "XP activity" to scale(xp / 500f * 100f),
+            "Consistency" to scale(workoutDays / 20f * 100f),
+            "Milestones" to scale(achievements.size / 12f * 100f)
+        )
+    }
+
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Column {
@@ -75,6 +95,12 @@ fun StatisticsScreen(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             KpiStatCard("QUEST RATE", "$questRate%", AriseColors.ElectricBlue, Modifier.weight(1f))
             KpiStatCard("MILESTONES", "${achievements.size} / ${RpgEngine.ACHIEVEMENT_CATALOG.size}", AriseColors.Violet, Modifier.weight(1f))
+        }
+
+        HolographicPanel {
+            AriseSectionHeader("Hunter Attribute Radar")
+            Text("30-day activity index · calculated from saved records", color = AriseColors.TextMuted, style = MaterialTheme.typography.labelSmall)
+            RadarStatsChart(values = radarStats)
         }
 
         HolographicPanel {

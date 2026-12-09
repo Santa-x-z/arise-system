@@ -151,11 +151,14 @@ private fun KanjiVoiceControls(
     }
 
     LaunchedEffect(latestReply, ttsReady, wakeMode) {
-        if (!wakeMode && ttsReady && !latestReply.isNullOrBlank()) {
-            speechController.speak(speechScope, latestReply) { spokenText ->
+        val message = latestAssistantMessage
+        if (!wakeMode && ttsReady && message != null && !message.content.isBlank() &&
+            vm.claimAssistantSpeech(message.id)
+        ) {
+            speechController.speak(speechScope, message.content) { spokenText ->
                 vm.synthesizeKanjiSpeech(spokenText)
             }
-        } else {
+        } else if (wakeMode) {
             speechController.stop()
         }
     }
@@ -265,7 +268,8 @@ fun AssistantScreen(
     var shareContext by remember { mutableStateOf(true) }
     var input by remember { mutableStateOf("") }
     var micTrigger by remember { mutableIntStateOf(0) }
-    val latestReply = messages.lastOrNull { it.role == "assistant" }?.content
+    val latestAssistantMessage = messages.lastOrNull { it.role == "assistant" }
+    val latestReply = latestAssistantMessage?.content
 
 
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {

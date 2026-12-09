@@ -42,6 +42,7 @@ enum class AriseDestination(val label: String) {
     Training("Training"),
     WorkoutMode("Workout Mode"),
     Nutrition("Nutrition"),
+    MealTracker("Meal Tracker"),
     MealGenerator("AI Meals"),
     Hydration("Hydration"),
     Quests("Quests"),

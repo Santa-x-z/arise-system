@@ -32,6 +32,7 @@ import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalDate
+import java.util.UUID
 
 enum class AriseDestination(val label: String) {
     Splash("Splash"),
@@ -55,7 +56,8 @@ enum class AriseDestination(val label: String) {
 data class AssistantMessage(
     val role: String,
     val content: String,
-    val meta: String? = null
+    val meta: String? = null,
+    val id: String = UUID.randomUUID().toString()
 )
 
 data class LevelUpBanner(
@@ -137,6 +139,13 @@ class AriseViewModel(application: Application) : AndroidViewModel(application) {
         )
     )
     val assistantMessages: StateFlow<List<AssistantMessage>> = _assistantMessages.asStateFlow()
+    private var lastSpokenMessageId: String? = _assistantMessages.value.firstOrNull()?.id
+
+    fun claimAssistantSpeech(messageId: String): Boolean {
+        if (messageId.isBlank() || messageId == lastSpokenMessageId) return false
+        lastSpokenMessageId = messageId
+        return true
+    }
 
     private val _assistantError = MutableStateFlow<String?>(null)
     val assistantError: StateFlow<String?> = _assistantError.asStateFlow()

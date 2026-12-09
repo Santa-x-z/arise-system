@@ -342,6 +342,7 @@ fun AriseAppRoot(vm: AriseViewModel = viewModel()) {
                     val entries = listOf(
                         Triple("Player Status", Icons.Default.Person, AriseDestination.PlayerStatus),
                         Triple("Nutrition & Saved Meals", Icons.Default.Restaurant, AriseDestination.Nutrition),
+                        Triple("Meal Tracker", Icons.Default.RestaurantMenu, AriseDestination.MealTracker),
                         Triple("AI Meal Generator", Icons.Default.AutoAwesome, AriseDestination.MealGenerator),
                         Triple("Hydration Tracker", Icons.Default.WaterDrop, AriseDestination.Hydration),
                         Triple("Task Manager", Icons.Default.Checklist, AriseDestination.Tasks),

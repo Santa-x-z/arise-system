@@ -701,7 +701,7 @@ fun AiControlCenterScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(label, color = AriseColors.TextPrimary, style = MaterialTheme.typography.titleMedium)
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             listOf("gemini" to "Gemini", "anthropic" to "Claude", "openai" to "OpenAI", "groq" to "Groq", "sambanova" to "SambaNova", "zai" to "Z.ai", "vercel" to "Vercel").forEach { (pId, pLbl) ->
                                 val selected = currentProv == pId
                                 Box(

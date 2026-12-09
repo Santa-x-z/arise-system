@@ -32,6 +32,14 @@ class AriseReminderWorker(
         private const val CHANNEL_ID = "arise_system_reminders"
         private const val HYDRATION_WORK = "arise_hydration_reminder"
         private const val WORKOUT_WORK = "arise_workout_reminder"
+        private val MEAL_SLOTS = listOf(
+            Triple("morning_shake", "Morning shake", 8 * 60),
+            Triple("breakfast", "Breakfast", 11 * 60),
+            Triple("lunch", "Lunch", 13 * 60 + 30),
+            Triple("evening_snack", "Evening snack", 16 * 60 + 30),
+            Triple("dinner", "Dinner", 19 * 60 + 30),
+            Triple("bedtime_snack", "Bedtime snack", 21 * 60 + 30)
+        )
 
         fun scheduleHydrationReminder(context: Context, intervalMinutes: Long = 120L) {
             if (intervalMinutes <= 0L) {
@@ -68,6 +76,31 @@ class AriseReminderWorker(
                 ExistingPeriodicWorkPolicy.UPDATE,
                 request
             )
+        }
+
+        fun scheduleMealReminders(context: Context) {
+            val manager = WorkManager.getInstance(context)
+            MEAL_SLOTS.forEach { (key, label, minuteOfDay) ->
+                val hour = minuteOfDay / 60
+                val minute = minuteOfDay % 60
+                val now = java.time.LocalDateTime.now()
+                var target = now.toLocalDate().atTime(hour, minute)
+                if (!target.isAfter(now)) target = target.plusDays(1)
+                val delay = java.time.Duration.between(now, target).toMillis()
+                val request = PeriodicWorkRequestBuilder<AriseReminderWorker>(24L, TimeUnit.HOURS, 15L, TimeUnit.MINUTES)
+                    .setInitialDelay(delay, TimeUnit.MILLISECONDS)
+                    .setInputData(workDataOf(
+                        "title" to "ARISE · $label",
+                        "body" to "Your planned $label time is here. Log your meal whenever you're ready."
+                    ))
+                    .build()
+                manager.enqueueUniquePeriodicWork("arise_meal_$key", ExistingPeriodicWorkPolicy.UPDATE, request)
+            }
+        }
+
+        fun cancelMealReminders(context: Context) {
+            val manager = WorkManager.getInstance(context)
+            MEAL_SLOTS.forEach { (key, _, _) -> manager.cancelUniqueWork("arise_meal_$key") }
         }
 
         fun cancelAllReminders(context: Context) {

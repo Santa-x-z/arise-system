@@ -275,6 +275,9 @@ fun AriseAppRoot(vm: AriseViewModel = viewModel()) {
                         BottomTabButton("Chat", Icons.Default.Chat, screen == AriseDestination.Assistant) {
                             vm.navigateTo(AriseDestination.Assistant)
                         }
+                        BottomTabButton("Meals", Icons.Default.Restaurant, screen == AriseDestination.MealTracker) {
+                            vm.navigateTo(AriseDestination.MealTracker)
+                        }
                         BottomTabButton("Stats", Icons.Default.BarChart, screen == AriseDestination.Statistics || screen == AriseDestination.Achievements) {
                             vm.navigateTo(AriseDestination.Statistics)
                         }

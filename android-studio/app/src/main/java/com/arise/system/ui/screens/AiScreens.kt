@@ -467,10 +467,16 @@ fun AssistantScreen(
     }
 }
 
+private data class ProviderUiInfo(val name: String, val placeholder: String, val description: String, val keyRequired: Boolean = true)
+
 private val PROVIDER_LABELS = mapOf(
-    "gemini" to ("Google Gemini" to "AIza..."),
-    "anthropic" to ("Anthropic Claude" to "sk-ant-..."),
-    "openai" to ("OpenAI" to "sk-...")
+    "gemini" to ProviderUiInfo("Google Gemini", "AIza...", "Google AI Studio · Gemini models"),
+    "anthropic" to ProviderUiInfo("Anthropic Claude", "sk-ant-...", "Claude models · Anthropic API"),
+    "openai" to ProviderUiInfo("OpenAI", "sk-...", "GPT models · OpenAI API"),
+    "openrouter" to ProviderUiInfo("OpenRouter", "sk-or-...", "Multi-provider model gateway"),
+    "kilo" to ProviderUiInfo("Kilo Gateway", "API key...", "Kilo AI model gateway"),
+    "ovh" to ProviderUiInfo("OVHcloud AI", "API key...", "OVH AI Endpoints"),
+    "aihorde" to ProviderUiInfo("AI Horde", "No key required", "Community-hosted models · shared queue", keyRequired = false)
 )
 
 @Composable
@@ -486,9 +492,7 @@ fun AiControlCenterScreen(
 ) {
     var passcode by remember { mutableStateOf("") }
     var serverUrlInput by remember(apiBaseUrl) { mutableStateOf(apiBaseUrl) }
-    var geminiKey by remember { mutableStateOf("") }
-    var anthropicKey by remember { mutableStateOf("") }
-    var openaiKey by remember { mutableStateOf("") }
+    var providerKeys by remember { mutableStateOf(emptyMap<String, String>()) }
 
     LaunchedEffect(vaultUnlocked) {
         vm.refreshOwnerStatus()
@@ -605,42 +609,41 @@ fun AiControlCenterScreen(
         } else if (vaultOverview != null) {
             HolographicPanel {
                 AriseSectionHeader("Default AI Provider")
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    listOf("gemini" to "Gemini", "anthropic" to "Claude", "openai" to "OpenAI").forEach { (id, lbl) ->
-                        val selected = vaultOverview.defaultProvider == id
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(42.dp)
-                                .clip(AriseShapes.SmallCut)
-                                .background(if (selected) AriseColors.ElectricBlue else AriseColors.Background)
-                                .border(1.dp, if (selected) AriseColors.ElectricBlue else AriseColors.BorderSubtle, AriseShapes.SmallCut)
-                                .clickable { vm.updateDefaultProvider(id) },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = lbl,
-                                color = if (selected) AriseColors.Background else AriseColors.TextMuted,
-                                style = MaterialTheme.typography.labelMedium
-                            )
+                val configuredProviders = vaultOverview.providers.filter { it.configured }
+                if (configuredProviders.isEmpty()) {
+                    Text("Save and verify at least one provider below to enable AI routing.", color = AriseColors.TextMuted, style = MaterialTheme.typography.bodySmall)
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                        configuredProviders.forEach { provider ->
+                            val info = PROVIDER_LABELS[provider.id]
+                            val label = info?.name ?: provider.id
+                            val selected = vaultOverview.defaultProvider == provider.id
+                            Row(
+                                modifier = Modifier.fillMaxWidth()
+                                    .clip(AriseShapes.SmallCut)
+                                    .background(if (selected) AriseColors.ElectricBlueDim else AriseColors.Background)
+                                    .border(1.dp, if (selected) AriseColors.ElectricBlue else AriseColors.BorderSubtle, AriseShapes.SmallCut)
+                                    .clickable { vm.updateDefaultProvider(provider.id) }
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(label, color = if (selected) AriseColors.IcyCyan else AriseColors.TextPrimary, style = MaterialTheme.typography.labelMedium)
+                                if (selected) Icon(Icons.Default.VerifiedUser, contentDescription = "Default provider", tint = AriseColors.IcyCyan, modifier = Modifier.size(16.dp))
+                            }
                         }
                     }
                 }
             }
 
             vaultOverview.providers.forEach { p ->
-                val (displayName, placeholder) = PROVIDER_LABELS[p.id] ?: (p.id to "API Key...")
-                val keyText = when (p.id) {
-                    "gemini" -> geminiKey
-                    "anthropic" -> anthropicKey
-                    else -> openaiKey
-                }
-                val setKeyText: (String) -> Unit = { v ->
-                    when (p.id) {
-                        "gemini" -> geminiKey = v
-                        "anthropic" -> anthropicKey = v
-                        else -> openaiKey = v
-                    }
+                val providerInfo = PROVIDER_LABELS[p.id]
+                val displayName = providerInfo?.name ?: p.id
+                val placeholder = providerInfo?.placeholder ?: "API key..."
+                val keyRequired = providerInfo?.keyRequired ?: true
+                val keyText = providerKeys[p.id].orEmpty()
+                val setKeyText: (String) -> Unit = { value ->
+                    providerKeys = providerKeys + (p.id to value)
                 }
                 var modelMenuExpanded by remember(p.id) { mutableStateOf(false) }
 
@@ -648,8 +651,9 @@ fun AiControlCenterScreen(
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(displayName, color = AriseColors.TextPrimary, style = MaterialTheme.typography.titleLarge)
+                            Text(providerInfo?.description ?: "Custom provider connection", color = AriseColors.TextMuted, style = MaterialTheme.typography.labelSmall)
                             Text(
-                                text = "${if (p.configured) "Stored: ${p.maskedKey}" else "Not configured"} · ${if (p.verified) "Verified Live" else "Unverified"}",
+                                text = "${if (p.configured) if (keyRequired) "Stored: ${p.maskedKey}" else "Enabled · no key stored" else if (keyRequired) "Not configured" else "Available · enable below"} · ${if (p.verified) "Verified Live" else "Unverified"}",
                                 color = if (p.verified) AriseColors.IcyCyan else AriseColors.AmberWarning,
                                 style = MaterialTheme.typography.bodySmall
                             )
@@ -668,7 +672,8 @@ fun AiControlCenterScreen(
                         OutlinedTextField(
                             value = keyText,
                             onValueChange = setKeyText,
-                            placeholder = { Text(if (p.configured) "Enter new key to rotate..." else placeholder) },
+                            placeholder = { Text(if (!keyRequired) "No API key required" else if (p.configured) "Enter new key to rotate..." else placeholder) },
+                            enabled = keyRequired,
                             visualTransformation = PasswordVisualTransformation(),
                             singleLine = true,
                             colors = ariseTextFieldColors(),
@@ -680,12 +685,12 @@ fun AiControlCenterScreen(
                                 setKeyText("")
                                 vm.saveProviderKey(p.id, raw)
                             },
-                            enabled = !aiBusy && keyText.trim().length >= 10,
+                            enabled = !aiBusy && (if (keyRequired) keyText.trim().length >= 10 else !p.configured),
                             shape = AriseShapes.SmallCut,
                             colors = ButtonDefaults.buttonColors(containerColor = AriseColors.ElectricBlue, contentColor = AriseColors.Background),
                             modifier = Modifier.height(52.dp)
                         ) {
-                            Text("Save")
+                            Text(if (keyRequired) "Save Key" else "Enable")
                         }
                     }
 
@@ -770,23 +775,29 @@ fun AiControlCenterScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(label, color = AriseColors.TextPrimary, style = MaterialTheme.typography.titleMedium)
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                            listOf("gemini" to "Gemini", "anthropic" to "Claude", "openai" to "OpenAI").forEach { (pId, pLbl) ->
-                                val selected = currentProv == pId
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(34.dp)
-                                        .clip(AriseShapes.SmallCut)
-                                        .background(if (selected) AriseColors.ElectricBlueDim else AriseColors.SurfaceSolid)
-                                        .border(1.dp, if (selected) AriseColors.ElectricBlue else AriseColors.BorderSubtle, AriseShapes.SmallCut)
-                                        .clickable {
-                                            val defaultModel = vaultOverview.providers.find { it.id == pId }?.selectedModel ?: currentModel
-                                            vm.updateFeatureRouting(slot, pId, defaultModel)
-                                        },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(pLbl, color = if (selected) AriseColors.IcyCyan else AriseColors.TextMuted, style = MaterialTheme.typography.labelSmall)
+                        val routingProviders = vaultOverview.providers.filter { it.configured }
+                        if (routingProviders.isEmpty()) {
+                            Text("Configure a provider above to route this feature.", color = AriseColors.TextMuted, style = MaterialTheme.typography.labelSmall)
+                        } else {
+                            Column(verticalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.fillMaxWidth()) {
+                                routingProviders.forEach { provider ->
+                                    val selected = currentProv == provider.id
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth()
+                                            .clip(AriseShapes.SmallCut)
+                                            .background(if (selected) AriseColors.ElectricBlueDim else AriseColors.SurfaceSolid)
+                                            .border(1.dp, if (selected) AriseColors.ElectricBlue else AriseColors.BorderSubtle, AriseShapes.SmallCut)
+                                            .clickable {
+                                                val defaultModel = provider.selectedModel.ifBlank { provider.models.firstOrNull()?.id.orEmpty() }
+                                                vm.updateFeatureRouting(slot, provider.id, defaultModel)
+                                            }
+                                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(PROVIDER_LABELS[provider.id]?.name ?: provider.id, color = if (selected) AriseColors.IcyCyan else AriseColors.TextMuted, style = MaterialTheme.typography.labelSmall)
+                                        if (selected) Icon(Icons.Default.VerifiedUser, contentDescription = "Selected provider", tint = AriseColors.IcyCyan, modifier = Modifier.size(14.dp))
+                                    }
                                 }
                             }
                         }

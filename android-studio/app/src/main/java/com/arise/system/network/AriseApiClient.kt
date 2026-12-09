@@ -389,6 +389,7 @@ class AriseApiClient(
                     "/api/ai/assistant/speech",
                     payload,
                     requireAuth = true,
+                    connectTimeoutMs = 4_000,
                     readTimeoutMs = 7_500
                 )
             )
@@ -503,6 +504,7 @@ class AriseApiClient(
         jsonBody: String?,
         requireAuth: Boolean = false,
         includeAuthIfPresent: Boolean = false,
+        connectTimeoutMs: Int = 12000,
         readTimeoutMs: Int = 60000
     ): String {
         val cleanBase = baseUrl.trim().trimEnd('/')
@@ -515,7 +517,7 @@ class AriseApiClient(
         }
         val conn = (url.openConnection() as HttpURLConnection).apply {
             requestMethod = method
-            connectTimeout = 12000
+            connectTimeout = connectTimeoutMs
             readTimeout = readTimeoutMs
             setRequestProperty("Accept", "application/json")
             if (jsonBody != null) {

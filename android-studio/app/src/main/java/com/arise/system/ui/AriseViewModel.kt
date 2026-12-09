@@ -440,7 +440,8 @@ class AriseViewModel(application: Application) : AndroidViewModel(application) {
         steps: List<String>,
         favorite: Boolean,
         calories: Int = 0,
-        proteinGrams: Int = 0
+        proteinGrams: Int = 0,
+        awardXp: Boolean = true
     ) {
         viewModelScope.launch {
             dao.insertMeal(
@@ -458,7 +459,7 @@ class AriseViewModel(application: Application) : AndroidViewModel(application) {
                     dateKey = todayKey
                 )
             )
-            awardXpIdempotent("meal_logged_${System.currentTimeMillis()}", "meal", "Logged Meal: $title", 50)
+            if (awardXp) awardXpIdempotent("meal_logged_${System.currentTimeMillis()}", "meal", "Logged Meal: $title", 50)
             val dailyMealQuest = dao.observeQuests().first()
                 .find { it.id == "dq_meal_$todayKey" && !it.completed }
             if (dailyMealQuest != null) {

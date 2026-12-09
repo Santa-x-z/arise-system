@@ -99,7 +99,7 @@ fun StatisticsScreen(
 
         HolographicPanel {
             AriseSectionHeader("Hunter Attribute Radar")
-            Text("30-day activity index · calculated from saved records", color = AriseColors.TextMuted, style = MaterialTheme.typography.labelSmall)
+            Text("Activity index · 30-day training/XP, current quest rate & lifetime milestones", color = AriseColors.TextMuted, style = MaterialTheme.typography.labelSmall)
             RadarStatsChart(values = radarStats)
         }
 

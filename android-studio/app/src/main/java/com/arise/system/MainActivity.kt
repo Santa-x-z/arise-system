@@ -272,6 +272,9 @@ fun AriseAppRoot(vm: AriseViewModel = viewModel()) {
                         BottomTabButton("Quests", Icons.Default.CheckCircle, screen == AriseDestination.Quests || screen == AriseDestination.Tasks) {
                             vm.navigateTo(AriseDestination.Quests)
                         }
+                        BottomTabButton("Chat", Icons.Default.Chat, screen == AriseDestination.Assistant) {
+                            vm.navigateTo(AriseDestination.Assistant)
+                        }
                         BottomTabButton("Stats", Icons.Default.BarChart, screen == AriseDestination.Statistics || screen == AriseDestination.Achievements) {
                             vm.navigateTo(AriseDestination.Statistics)
                         }
@@ -337,7 +340,6 @@ fun AriseAppRoot(vm: AriseViewModel = viewModel()) {
                         Triple("AI Meal Generator", Icons.Default.AutoAwesome, AriseDestination.MealGenerator),
                         Triple("Hydration Tracker", Icons.Default.WaterDrop, AriseDestination.Hydration),
                         Triple("Task Manager", Icons.Default.Checklist, AriseDestination.Tasks),
-                        Triple("AI System Assistant", Icons.Default.SmartToy, AriseDestination.Assistant),
                         Triple("AI Control Center (Vault)", Icons.Default.Security, AriseDestination.AiControl),
                         Triple("Achievements", Icons.Default.EmojiEvents, AriseDestination.Achievements),
                         Triple("Settings & Backup", Icons.Default.Settings, AriseDestination.Settings)

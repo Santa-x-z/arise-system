@@ -437,7 +437,9 @@ class AriseViewModel(application: Application) : AndroidViewModel(application) {
         nutritionSummary: String,
         ingredientsUsed: List<String>,
         steps: List<String>,
-        favorite: Boolean
+        favorite: Boolean,
+        calories: Int = 0,
+        proteinGrams: Int = 0
     ) {
         viewModelScope.launch {
             dao.insertMeal(
@@ -450,6 +452,8 @@ class AriseViewModel(application: Application) : AndroidViewModel(application) {
                     ingredientsCsv = ingredientsUsed.joinToString(", "),
                     stepsDelimited = steps.joinToString("\n"),
                     favorite = favorite,
+                    calories = calories.coerceIn(0, 10000),
+                    proteinGrams = proteinGrams.coerceIn(0, 300),
                     dateKey = todayKey
                 )
             )
@@ -461,6 +465,15 @@ class AriseViewModel(application: Application) : AndroidViewModel(application) {
                 awardXpIdempotent("quest_${dailyMealQuest.id}_$todayKey", "quest", dailyMealQuest.title, dailyMealQuest.xpReward)
             }
             evaluateAchievements()
+        }
+    }
+
+    fun updateNutritionPrefs(caloriesGoal: Int, proteinGoal: Int, remindersEnabled: Boolean) {
+        viewModelScope.launch {
+            preferences.setNutritionPrefs(caloriesGoal, proteinGoal, remindersEnabled)
+            val context = getApplication<Application>()
+            if (remindersEnabled) AriseReminderWorker.scheduleMealReminders(context)
+            else AriseReminderWorker.cancelMealReminders(context)
         }
     }
 

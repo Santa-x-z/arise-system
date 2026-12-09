@@ -11,15 +11,11 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
-import android.media.MediaPlayer
-import java.io.File
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import java.util.Locale
-import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlin.coroutines.resume
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -54,37 +50,6 @@ import com.arise.system.ui.AriseViewModel
 import com.arise.system.ui.AssistantMessage
 import com.arise.system.ui.components.*
 
-private suspend fun playKanjiAudioChunk(context: Context, audio: ByteArray, onPlayer: (MediaPlayer?) -> Unit) {
-    suspendCancellableCoroutine<Unit> { continuation ->
-        val audioFile = File(context.cacheDir, "kanji_chunk_${System.nanoTime()}.wav")
-        val player = MediaPlayer()
-        var finished = false
-        fun finish() {
-            if (finished) return
-            finished = true
-            onPlayer(null)
-            runCatching { player.reset() }
-            player.release()
-            audioFile.delete()
-            if (continuation.isActive) continuation.resume(Unit)
-        }
-        try {
-            audioFile.writeBytes(audio)
-            onPlayer(player)
-            player.setDataSource(audioFile.absolutePath)
-            player.setOnPreparedListener { mediaPlayer ->
-                if (continuation.isActive) mediaPlayer.start() else finish()
-            }
-            player.setOnCompletionListener { finish() }
-            player.setOnErrorListener { _, _, _ -> finish(); true }
-            continuation.invokeOnCancellation { finish() }
-            player.prepareAsync()
-        } catch (_: Exception) {
-            finish()
-        }
-    }
-}
-
 private fun splitKanjiSpeech(text: String, maxChars: Int = 220): List<String> {
     val sentences = text.trim().split(Regex("(?<=[.!?])\\s+")).filter { it.isNotBlank() }
     val chunks = mutableListOf<String>()
@@ -115,7 +80,6 @@ private fun KanjiVoiceControls(
     var speechRecognizer by remember { mutableStateOf<SpeechRecognizer?>(null) }
     var tts by remember { mutableStateOf<TextToSpeech?>(null) }
     var ttsReady by remember { mutableStateOf(false) }
-    var geminiPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
     var speechAllowed by remember { mutableStateOf(true) }
     var wakeMode by remember {
         mutableStateOf(
@@ -195,34 +159,22 @@ private fun KanjiVoiceControls(
             tts?.stop()
             tts?.shutdown()
             tts = null
-            runCatching { geminiPlayer?.stop() }
-            geminiPlayer?.release()
-            geminiPlayer = null
         }
     }
 
-    LaunchedEffect(latestReply, wakeMode) {
-        if (!wakeMode && !latestReply.isNullOrBlank()) {
-            runCatching { geminiPlayer?.stop() }
-            geminiPlayer?.release()
-            geminiPlayer = null
+    LaunchedEffect(latestReply, wakeMode, ttsReady) {
+        if (!wakeMode && ttsReady && !latestReply.isNullOrBlank()) {
             speechAllowed = true
-
-            // Ask Gemini TTS for a short first segment rather than the whole reply.
-            // This reduces time-to-first-audio for long assistant responses.
             val chunks = splitKanjiSpeech(latestReply)
-            var firstChunk = true
-            for (chunk in chunks) {
-                if (!speechAllowed) break
-                val audio = vm.synthesizeKanjiSpeech(chunk)
-                if (!speechAllowed) break
-                if (audio != null && audio.isNotEmpty()) {
-                    playKanjiAudioChunk(context, audio) { player -> geminiPlayer = player }
-                } else if (firstChunk) {
-                    tts?.speak(latestReply, TextToSpeech.QUEUE_FLUSH, null, "kanji_reply_fallback")
-                    break
+            chunks.forEachIndexed { index, chunk ->
+                if (speechAllowed) {
+                    tts?.speak(
+                        chunk,
+                        if (index == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD,
+                        null,
+                        "kanji_reply_${index}"
+                    )
                 }
-                firstChunk = false
             }
         }
     }
@@ -284,9 +236,6 @@ private fun KanjiVoiceControls(
                     onClick = {
                         speechAllowed = false
                         tts?.stop()
-                        runCatching { geminiPlayer?.stop() }
-                        geminiPlayer?.release()
-                        geminiPlayer = null
                         onStopGlobalSpeech()
                         status = "KANJI stopped speaking."
                     },

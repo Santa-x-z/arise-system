@@ -696,8 +696,10 @@ class AriseViewModel(application: Application) : AndroidViewModel(application) {
         if (prompt.isEmpty() || _aiBusy.value) return
         viewModelScope.launch {
             _assistantError.value = null
-            val nextHistory = _assistantMessages.value + AssistantMessage(role = "user", content = prompt)
-            _assistantMessages.value = nextHistory
+            val historyForRequest = _assistantMessages.value
+                .dropWhile { it.role == "assistant" }
+                .map { ChatTurnPayload(it.role, it.content) }
+            _assistantMessages.value = _assistantMessages.value + AssistantMessage(role = "user", content = prompt)
             _aiBusy.value = true
 
             val snapshot = if (shareContext) {
@@ -726,7 +728,7 @@ class AriseViewModel(application: Application) : AndroidViewModel(application) {
 
             apiClient.callAiAssistant(
                 message = prompt,
-                history = nextHistory.map { ChatTurnPayload(it.role, it.content) },
+                history = historyForRequest,
                 snapshotJson = snapshot
             ).onSuccess { res ->
                 _assistantMessages.update { prev ->

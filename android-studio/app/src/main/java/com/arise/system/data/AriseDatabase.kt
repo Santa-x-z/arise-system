@@ -9,6 +9,8 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -102,7 +104,7 @@ interface AriseDao {
         XpLedgerEntity::class,
         AchievementUnlockEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class AriseDatabase : RoomDatabase() {
@@ -112,6 +114,13 @@ abstract class AriseDatabase : RoomDatabase() {
         @Volatile
         private var INSTANCE: AriseDatabase? = null
 
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL("ALTER TABLE saved_meals ADD COLUMN calories INTEGER NOT NULL DEFAULT 0")
+                database.execSQL("ALTER TABLE saved_meals ADD COLUMN proteinGrams INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         fun getInstance(context: Context): AriseDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -119,7 +128,7 @@ abstract class AriseDatabase : RoomDatabase() {
                     AriseDatabase::class.java,
                     "arise_system.db"
                 )
-                    .fallbackToDestructiveMigration()
+                    .addMigrations(MIGRATION_2_3)
                     .build()
                     .also { INSTANCE = it }
             }

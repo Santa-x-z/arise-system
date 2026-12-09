@@ -312,6 +312,7 @@ fun AriseAppRoot(vm: AriseViewModel = viewModel()) {
                     AriseDestination.Training -> TrainingScreen(profile, workouts, vaultUnlocked, aiBusy, coachReply, coachError, vm)
                     AriseDestination.WorkoutMode -> WorkoutModeScreen(activeWorkout, vm)
                     AriseDestination.Nutrition -> NutritionScreen(meals, vm)
+                    AriseDestination.MealTracker -> MealTrackerScreen(meals, prefs, vm)
                     AriseDestination.MealGenerator -> MealGeneratorScreen(vaultUnlocked, aiBusy, generatedMeals, mealError, vm)
                     AriseDestination.Hydration -> HydrationScreen(profile, hydration, prefs.notificationsEnabled, prefs.hydrationIntervalMin, prefs.workoutReminderHour, vm)
                     AriseDestination.Quests -> QuestsScreen(quests, vm)

@@ -895,11 +895,11 @@ export function createApp() {
         const payload = await response.json() as {
           steps?: Array<{ type?: string; content?: Array<{ type?: string; data?: string; mime_type?: string }> }>;
         };
-        const audioPart = payload.steps
+        const audioParts = payload.steps
           ?.filter((step) => step.type === 'model_output')
           .flatMap((step) => step.content ?? [])
-          .filter((part) => part.type === 'audio')
-          .at(-1);
+          .filter((part) => part.type === 'audio') ?? [];
+        const audioPart = audioParts[audioParts.length - 1];
         if (!audioPart?.data) {
           res.status(502).json({ error: 'Gemini returned no speech audio. Android voice fallback will be used.' });
           return;

@@ -859,7 +859,7 @@ export function createApp() {
           return;
         }
         const stored = await getDecryptedProviderKey('gemini', req.ownerSession!.vaultKey);
-        const model = process.env.GEMINI_TTS_MODEL?.trim() || 'gemini-3.8-flash-lite-tts';
+        const model = process.env.GEMINI_TTS_MODEL?.trim() || 'gemini-3.8-flash-tts';
         const response = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
           method: 'POST',
           headers: {
@@ -875,13 +875,13 @@ export function createApp() {
                 text,
                 annotations: [{
                   type: 'speech_metadata',
-                  style: 'KANJI: calm, mature, warm and confident. Clear English with an Indian accent, measured conversational pacing, natural pauses, and a composed authoritative tone. Never theatrical or robotic.',
+                  style: 'An original, polished cinematic AI assistant voice: masculine, smooth, resonant low-mid register, refined British English pronunciation, crisp consonants, measured unhurried pacing, subtle natural pauses, composed confidence, understated warmth, precise diction, and restrained dry wit. Sound like a real professional speaking in a quiet studio. Never imitate any existing character or actor; avoid exaggerated drama, synthetic monotone, breathiness, or a sales-presenter delivery.',
                 }],
               }],
             }],
             response_format: { type: 'audio', mime_type: 'audio/wav', sample_rate: 24000 },
             generation_config: {
-              speech_config: [{ voice: process.env.GEMINI_TTS_VOICE?.trim() || 'Gacrux' }],
+              speech_config: [{ voice: process.env.GEMINI_TTS_VOICE?.trim() || 'Algieba' }],
             },
           }),
           signal: AbortSignal.timeout(15000),

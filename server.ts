@@ -912,7 +912,7 @@ export function createApp() {
         res.json({ audioBase64: audioPart.data, mimeType });
       } catch (err) {
         const message = err instanceof Error ? err.message : 'Speech generation failed.';
-        if (/not configured|no stored|credential/i.test(message)) {
+        if (/not configured|no api key (?:stored|configured)|credential/i.test(message)) {
           res.status(400).json({ error: 'Add and verify a Gemini API key in AI Control Center to enable Gemini voice.' });
           return;
         }

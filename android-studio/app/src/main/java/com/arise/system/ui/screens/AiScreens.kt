@@ -336,10 +336,13 @@ fun AssistantScreen(
     var shareContext by remember { mutableStateOf(true) }
     var input by remember { mutableStateOf("") }
     var micTrigger by remember { mutableIntStateOf(0) }
+    var settingsExpanded by remember { mutableStateOf(false) }
     val latestReply = messages.lastOrNull { it.role == "assistant" }?.content
 
-
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -360,57 +363,81 @@ fun AssistantScreen(
             )
         }
 
-        HolographicPanel {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { shareContext = !shareContext },
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            TextButton(onClick = { settingsExpanded = !settingsExpanded }) {
                 Text(
-                    text = "Share approved profile, training & quest snapshot for personalized analysis",
-                    color = AriseColors.TextMuted,
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.weight(1f)
-                )
-                Switch(
-                    checked = shareContext,
-                    onCheckedChange = { shareContext = it },
-                    colors = SwitchDefaults.colors(checkedThumbColor = AriseColors.Background, checkedTrackColor = AriseColors.ElectricBlue)
+                    if (settingsExpanded) "CHAT SETTINGS  ▲" else "CHAT SETTINGS  ▼",
+                    color = AriseColors.IcyCyan,
+                    fontWeight = FontWeight.SemiBold
                 )
             }
         }
 
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(
-                "Analyze my weekly progress",
-                "Suggest a recovery session",
-                "Help me organize today's quests"
-            ).forEach { prompt ->
-                Box(
+        if (settingsExpanded) {
+            HolographicPanel {
+                Row(
                     modifier = Modifier
-                        .clip(AriseShapes.SmallCut)
-                        .background(AriseColors.SurfaceSolid)
-                        .border(1.dp, AriseColors.BorderSubtle, AriseShapes.SmallCut)
-                        .clickable(enabled = !aiBusy) { vm.sendAssistantMessage(prompt, shareContext) }
-                        .padding(horizontal = 12.dp, vertical = 9.dp)
+                        .fillMaxWidth()
+                        .clickable { shareContext = !shareContext },
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(prompt, color = AriseColors.IcyCyan, style = MaterialTheme.typography.bodySmall)
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Share approved context", color = AriseColors.TextPrimary, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            "Profile, training & quest snapshot for personalized analysis",
+                            color = AriseColors.TextMuted,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    Switch(
+                        checked = shareContext,
+                        onCheckedChange = { shareContext = it },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = AriseColors.Background,
+                            checkedTrackColor = AriseColors.ElectricBlue
+                        )
+                    )
                 }
+
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf(
+                        "Analyze my weekly progress",
+                        "Suggest a recovery session",
+                        "Help me organize today's quests"
+                    ).forEach { prompt ->
+                        Box(
+                            modifier = Modifier
+                                .clip(AriseShapes.SmallCut)
+                                .background(AriseColors.SurfaceSolid)
+                                .border(1.dp, AriseColors.BorderSubtle, AriseShapes.SmallCut)
+                                .clickable(enabled = !aiBusy) { vm.sendAssistantMessage(prompt, shareContext) }
+                                .padding(horizontal = 12.dp, vertical = 9.dp)
+                        ) {
+                            Text(prompt, color = AriseColors.IcyCyan, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+
+                KanjiVoiceControls(
+                    busy = aiBusy,
+                    latestReply = latestReply,
+                    onRecognized = { command -> vm.sendAssistantMessage(command, shareContext) },
+                    onStopGlobalSpeech = onStopGlobalSpeech,
+                    micTrigger = micTrigger,
+                    vm = vm
+                )
             }
         }
 
-        KanjiVoiceControls(
-            busy = aiBusy,
-            latestReply = latestReply,
-            onRecognized = { command -> vm.sendAssistantMessage(command, shareContext) },
-            onStopGlobalSpeech = onStopGlobalSpeech,
-            micTrigger = micTrigger,
-            vm = vm
-        )
-
-        HolographicPanel(elevated = true) {
+        HolographicPanel(elevated = true, modifier = Modifier.weight(1f)) {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Box(modifier = Modifier.size(38.dp).clip(androidx.compose.foundation.shape.CircleShape).background(AriseColors.ElectricBlueDim), contentAlignment = Alignment.Center) {
                     Text("K", color = AriseColors.IcyCyan, fontWeight = FontWeight.Bold)
@@ -422,7 +449,10 @@ fun AssistantScreen(
                 Text("●", color = AriseColors.IcyCyan, style = MaterialTheme.typography.labelSmall)
             }
             HorizontalDivider(color = AriseColors.BorderSubtle)
-            Column(modifier = Modifier.fillMaxWidth().heightIn(min = 220.dp, max = 460.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 messages.forEach { msg ->
                     val isUser = msg.role == "user"
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = if (isUser) Arrangement.End else Arrangement.Start) {

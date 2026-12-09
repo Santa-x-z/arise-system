@@ -107,6 +107,7 @@ class AriseReminderWorker(
             val wm = WorkManager.getInstance(context)
             wm.cancelUniqueWork(HYDRATION_WORK)
             wm.cancelUniqueWork(WORKOUT_WORK)
+            cancelMealReminders(context)
         }
 
         private fun showNotification(context: Context, title: String, body: String) {

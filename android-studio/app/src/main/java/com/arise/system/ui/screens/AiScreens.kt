@@ -36,7 +36,6 @@ import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Send
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -51,7 +50,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.text.font.FontWeight as ComposeFontWeight
 import com.arise.system.KanjiWakeWordService
 import com.arise.system.KanjiVoiceProfile
 import com.arise.system.network.OwnerStatusResponse
@@ -284,8 +282,8 @@ private fun stripMarkdownForSpeech(markdown: String): String =
         .replace(Regex("(?m)^\\s{0,3}#{1,6}\\s*"), "")
         .replace(Regex("(?m)^\\s*[-*+]\\s+"), "")
         .replace(Regex("(?m)^\\s*\\d+[.)]\\s+"), "")
-        .replace(Regex("!\\[([^]]*)]\\([^)]+\\)"), "$1")
-        .replace(Regex("\\[([^]]+)]\\([^)]+\\)"), "$1")
+        .replace(Regex("!\\[([^]]*)]\\([^)]+\\)"), "\\$1")
+        .replace(Regex("\\[([^]]+)]\\([^)]+\\)"), "\\$1")
         .replace(Regex("`{1,3}"), "")
         .replace(Regex("\\*{1,2}|_{1,2}|~~"), "")
         .replace(Regex("\\s+"), " ")

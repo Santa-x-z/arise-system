@@ -212,6 +212,10 @@ const PROVIDER_META: Record<ProviderId, { name: string; placeholder: string }> =
   kilo: { name: 'Kilo Gateway', placeholder: 'Kilo API key' },
   ovh: { name: 'OVH AI Endpoints', placeholder: 'OVH access token' },
   aihorde: { name: 'AI Horde (anonymous access)', placeholder: 'No key required' },
+  groq: { name: 'Groq', placeholder: 'gsk_...' },
+  sambanova: { name: 'SambaNova', placeholder: 'SambaNova API key' },
+  zai: { name: 'Z.ai (GLM)', placeholder: 'Z.ai API key' },
+  vercel: { name: 'Vercel AI Gateway', placeholder: 'Vercel AI Gateway API key' },
 };
 
 export const AiControlCenterScreen: React.FC = () => {
@@ -304,7 +308,7 @@ export const AiControlCenterScreen: React.FC = () => {
     try {
       const res = await discoverProviderModels(provider);
       setOverview(res.overview);
-      setVaultFeedback(`Verified ${res.models.length} live models from ${PROVIDER_META[provider].name}.`);
+      setVaultFeedback(`Verified ${res.models.length} live models from ${getProviderName(provider)}.`);
     } catch (err) {
       setVaultError(err instanceof Error ? err.message : 'Model discovery failed.');
     } finally {
@@ -319,7 +323,7 @@ export const AiControlCenterScreen: React.FC = () => {
     try {
       const res = await testProvider(provider, model);
       setOverview(res.overview);
-      setVaultFeedback(`${PROVIDER_META[provider].name} (${res.result.model}) verified in ${res.result.latencyMs}ms.`);
+      setVaultFeedback(`${getProviderName(provider)} (${res.result.model}) verified in ${res.result.latencyMs}ms.`);
     } catch (err) {
       setVaultError(err instanceof Error ? err.message : 'Connection test failed.');
     } finally {
@@ -334,7 +338,7 @@ export const AiControlCenterScreen: React.FC = () => {
       const updated = await removeProviderKey(provider);
       setOverview(updated);
       await refreshOwnerStatus();
-      setVaultFeedback(`${PROVIDER_META[provider].name} credential removed.`);
+      setVaultFeedback(`${getProviderName(provider)} credential removed.`);
     } catch (err) {
       setVaultError(err instanceof Error ? err.message : 'Failed to remove key.');
     } finally {

@@ -13,7 +13,7 @@ object KanjiVoiceProfile {
         val pitch: Float,
         val speechRate: Float
     ) {
-        SOFT_AUTHORITATIVE(0.90f, 0.95f),
+        SOFT_AUTHORITATIVE(0.88f, 0.92f),
         NEUTRAL_DOMINANT(0.86f, 1.00f),
         COMMANDING(0.82f, 0.92f)
     }
@@ -24,8 +24,8 @@ object KanjiVoiceProfile {
             .sortedWith(
                 compareBy<Voice> {
                     when (it.locale.country) {
-                        "IN" -> 0
-                        "GB" -> 1
+                        "GB" -> 0
+                        "IN" -> 1
                         "US" -> 2
                         else -> 3
                     }

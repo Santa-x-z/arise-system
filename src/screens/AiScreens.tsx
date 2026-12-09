@@ -233,6 +233,10 @@ export const AiControlCenterScreen: React.FC = () => {
     kilo: '',
     ovh: '',
     aihorde: '',
+    groq: '',
+    sambanova: '',
+    zai: '',
+    vercel: '',
   });
   const [busyProvider, setBusyProvider] = useState<string | null>(null);
   const [vaultFeedback, setVaultFeedback] = useState<string | null>(null);
@@ -283,7 +287,7 @@ export const AiControlCenterScreen: React.FC = () => {
   };
 
   const handleSaveKey = async (provider: ProviderId) => {
-    const val = keyInputs[provider].trim();
+    const val = (keyInputs[provider] ?? '').trim();
     if (!val && provider !== 'aihorde') return;
     setBusyProvider(provider);
     setVaultError(null);
@@ -460,6 +464,10 @@ export const AiControlCenterScreen: React.FC = () => {
                   <option value="kilo">Kilo Gateway (API key required)</option>
                   <option value="ovh">OVH AI Endpoints</option>
                   <option value="aihorde">AI Horde (anonymous)</option>
+                  <option value="groq">Groq</option>
+                  <option value="sambanova">SambaNova</option>
+                  <option value="zai">Z.ai (GLM)</option>
+                  <option value="vercel">Vercel AI Gateway</option>
                 </select>
               </div>
             </section>
@@ -595,6 +603,10 @@ export const AiControlCenterScreen: React.FC = () => {
                         <option value="kilo">Kilo Gateway (API key required)</option>
                         <option value="ovh">OVH AI Endpoints</option>
                         <option value="aihorde">AI Horde (anonymous)</option>
+                        <option value="groq">Groq</option>
+                        <option value="sambanova">SambaNova</option>
+                        <option value="zai">Z.ai (GLM)</option>
+                        <option value="vercel">Vercel AI Gateway</option>
                       </select>
                       <select
                         value={current.model}

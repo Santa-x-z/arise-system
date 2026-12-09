@@ -1,5 +1,12 @@
 package com.arise.system.ui.screens
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -607,6 +614,7 @@ fun MealTrackerScreen(
     prefs: ArisePrefsState,
     vm: AriseViewModel
 ) {
+    val context = LocalContext.current
     val today = java.time.LocalDate.now().toString()
     val todayMeals = meals.filter { it.dateKey == today }
     val caloriesTotal = todayMeals.sumOf { it.calories }
@@ -618,6 +626,18 @@ fun MealTrackerScreen(
     var mealName by remember { mutableStateOf("") }
     var mealCalories by remember { mutableStateOf("") }
     var mealProtein by remember { mutableStateOf("") }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            vm.updateNutritionPrefs(calorieGoal.toIntOrNull()?.coerceIn(0, 10000) ?: 0,
+                proteinGoal.toIntOrNull()?.coerceIn(0, 300) ?: 0, true)
+        } else {
+            remindersEnabled = false
+            vm.updateNutritionPrefs(calorieGoal.toIntOrNull()?.coerceIn(0, 10000) ?: 0,
+                proteinGoal.toIntOrNull()?.coerceIn(0, 300) ?: 0, false)
+        }
+    }
     val slots = listOf(
         "Morning shake" to "8:00 AM",
         "Breakfast" to "11:00 AM",
@@ -677,8 +697,14 @@ fun MealTrackerScreen(
             ArisePrimaryButton(
                 text = "Save goals & reminders",
                 onClick = {
-                    vm.updateNutritionPrefs(calorieGoal.toIntOrNull()?.coerceIn(0, 10000) ?: 0,
-                        proteinGoal.toIntOrNull()?.coerceIn(0, 300) ?: 0, remindersEnabled)
+                    if (remindersEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                    ) {
+                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    } else {
+                        vm.updateNutritionPrefs(calorieGoal.toIntOrNull()?.coerceIn(0, 10000) ?: 0,
+                            proteinGoal.toIntOrNull()?.coerceIn(0, 300) ?: 0, remindersEnabled)
+                    }
                 },
                 modifier = Modifier.fillMaxWidth()
             )

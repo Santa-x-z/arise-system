@@ -255,7 +255,7 @@ export async function generateProviderText(params: {
     }
   }
 
-  if (provider === 'openrouter' || provider === 'kilo' || provider === 'ovh' || provider === 'aihorde') {
+  if (provider === 'openrouter' || provider === 'kilo' || provider === 'ovh' || provider === 'aihorde' || provider === 'groq' || provider === 'sambanova' || provider === 'zai' || provider === 'vercel') {
     const baseUrls: Record<'openrouter' | 'kilo' | 'ovh' | 'aihorde' | 'groq' | 'sambanova' | 'zai' | 'vercel', string> = {
       openrouter: 'https://openrouter.ai/api/v1',
       kilo: 'https://ai-gateway.kilo.ai/api/v1',

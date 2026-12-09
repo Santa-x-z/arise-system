@@ -40,7 +40,7 @@ export const FALLBACK_UNVERIFIED_MODELS: Record<ProviderId, DiscoveredModel[]> =
   ovh: [{ id: 'Meta-Llama-3_3-70B-Instruct', label: 'OVH model (discover to verify)', verified: false }],
   aihorde: [{ id: 'Llama-3.3-70B-Instruct', label: 'AI Horde model (discover to verify)', verified: false }],
   groq: [{ id: 'openai/gpt-oss-20b', label: 'Groq model (discover to verify)', verified: false }],
-  sambanova: [{ id: 'Meta-Llama-3.3-70B-Instruct', label: 'SambaNova model (discover to verify)', verified: false }],
+  sambanova: [{ id: 'gpt-oss-120b', label: 'GPT-OSS 120B (SambaNova fallback; discover to verify)', verified: false }],
   zai: [{ id: 'glm-4.5-flash', label: 'GLM model (discover to verify)', verified: false }],
   vercel: [{ id: 'openai/gpt-4o-mini', label: 'Vercel AI Gateway model (discover to verify)', verified: false }],
 };

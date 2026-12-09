@@ -286,6 +286,7 @@ fun AriseAppRoot(vm: AriseViewModel = viewModel()) {
                             Icons.Default.GridView,
                             screen in listOf(
                                 AriseDestination.Nutrition,
+                                AriseDestination.MealTracker,
                                 AriseDestination.MealGenerator,
                                 AriseDestination.Hydration,
                                 AriseDestination.Assistant,

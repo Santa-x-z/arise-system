@@ -759,7 +759,8 @@ fun MealTrackerScreen(
                             steps = emptyList(),
                             favorite = false,
                             calories = mealCalories.toIntOrNull() ?: 0,
-                            proteinGrams = mealProtein.toIntOrNull() ?: 0
+                            proteinGrams = mealProtein.toIntOrNull() ?: 0,
+                            awardXp = false
                         )
                         selectedSlot = null
                     }

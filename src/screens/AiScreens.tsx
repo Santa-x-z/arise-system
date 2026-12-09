@@ -212,6 +212,10 @@ const PROVIDER_META: Record<ProviderId, { name: string; placeholder: string }> =
   kilo: { name: 'Kilo Gateway', placeholder: 'Kilo API key' },
   ovh: { name: 'OVH AI Endpoints', placeholder: 'OVH access token' },
   aihorde: { name: 'AI Horde (anonymous access)', placeholder: 'No key required' },
+  groq: { name: 'Groq', placeholder: 'Groq API key' },
+  sambanova: { name: 'SambaNova', placeholder: 'SambaNova API key' },
+  zai: { name: 'Z.ai / GLM', placeholder: 'Z.ai API key' },
+  vercel: { name: 'Vercel AI Gateway', placeholder: 'Vercel AI Gateway key' },
 };
 
 export const AiControlCenterScreen: React.FC = () => {
@@ -229,6 +233,10 @@ export const AiControlCenterScreen: React.FC = () => {
     kilo: '',
     ovh: '',
     aihorde: '',
+    groq: '',
+    sambanova: '',
+    zai: '',
+    vercel: '',
   });
   const [busyProvider, setBusyProvider] = useState<string | null>(null);
   const [vaultFeedback, setVaultFeedback] = useState<string | null>(null);
@@ -456,6 +464,10 @@ export const AiControlCenterScreen: React.FC = () => {
                   <option value="kilo">Kilo Gateway (API key required)</option>
                   <option value="ovh">OVH AI Endpoints</option>
                   <option value="aihorde">AI Horde (anonymous)</option>
+                  <option value="groq">Groq</option>
+                  <option value="sambanova">SambaNova</option>
+                  <option value="zai">Z.ai / GLM</option>
+                  <option value="vercel">Vercel AI Gateway</option>
                 </select>
               </div>
             </section>
@@ -591,6 +603,10 @@ export const AiControlCenterScreen: React.FC = () => {
                         <option value="kilo">Kilo Gateway (API key required)</option>
                         <option value="ovh">OVH AI Endpoints</option>
                         <option value="aihorde">AI Horde (anonymous)</option>
+                  <option value="groq">Groq</option>
+                  <option value="sambanova">SambaNova</option>
+                  <option value="zai">Z.ai / GLM</option>
+                  <option value="vercel">Vercel AI Gateway</option>
                       </select>
                       <select
                         value={current.model}

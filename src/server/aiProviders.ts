@@ -1,6 +1,6 @@
 import { GoogleGenAI } from '@google/genai';
 
-export type ProviderId = 'gemini' | 'anthropic' | 'openai' | 'openrouter' | 'kilo' | 'ovh' | 'aihorde';
+export type ProviderId = 'gemini' | 'anthropic' | 'openai' | 'openrouter' | 'kilo' | 'ovh' | 'aihorde' | 'groq' | 'sambanova' | 'zai' | 'vercel';
 
 export interface DiscoveredModel {
   id: string;
@@ -39,6 +39,10 @@ export const FALLBACK_UNVERIFIED_MODELS: Record<ProviderId, DiscoveredModel[]> =
   kilo: [{ id: 'anthropic/claude-sonnet-4.5', label: 'Kilo model (discover to verify)', verified: false }],
   ovh: [{ id: 'Meta-Llama-3_3-70B-Instruct', label: 'OVH model (discover to verify)', verified: false }],
   aihorde: [{ id: 'Llama-3.3-70B-Instruct', label: 'AI Horde model (discover to verify)', verified: false }],
+  groq: [{ id: 'openai/gpt-oss-20b', label: 'Groq model (discover to verify)', verified: false }],
+  sambanova: [{ id: 'Meta-Llama-3.3-70B-Instruct', label: 'SambaNova model (discover to verify)', verified: false }],
+  zai: [{ id: 'glm-4.5-flash', label: 'GLM model (discover to verify)', verified: false }],
+  vercel: [{ id: 'openai/gpt-4o-mini', label: 'Vercel AI Gateway model (discover to verify)', verified: false }],
 };
 
 export class ProviderRequestError extends Error {
@@ -107,12 +111,16 @@ export async function discoverModelsLive(provider: ProviderId, apiKey: string): 
     return models;
   }
 
-  if (provider === 'openrouter' || provider === 'kilo' || provider === 'ovh' || provider === 'aihorde') {
-    const baseUrls: Record<Exclude<ProviderId, 'gemini' | 'anthropic' | 'openai'>, string> = {
+  if (['openrouter', 'kilo', 'ovh', 'aihorde', 'groq', 'sambanova', 'zai', 'vercel'].includes(provider)) {
+    const baseUrls: Record<string, string> = {
       openrouter: 'https://openrouter.ai/api/v1',
       kilo: 'https://ai-gateway.kilo.ai/api/v1',
       ovh: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1',
       aihorde: 'https://oai.aihorde.net/v1',
+      groq: 'https://api.groq.com/openai/v1',
+      sambanova: 'https://api.sambanova.ai/v1',
+      zai: 'https://api.z.ai/api/paas/v4',
+      vercel: 'https://ai-gateway.vercel.sh/v1',
     };
     const headers: Record<string, string> = {};
     if (apiKey.trim()) headers.Authorization = `Bearer ${apiKey}`;
@@ -247,12 +255,16 @@ export async function generateProviderText(params: {
     }
   }
 
-  if (provider === 'openrouter' || provider === 'kilo' || provider === 'ovh' || provider === 'aihorde') {
-    const baseUrls: Record<'openrouter' | 'kilo' | 'ovh' | 'aihorde', string> = {
+  if (['openrouter', 'kilo', 'ovh', 'aihorde', 'groq', 'sambanova', 'zai', 'vercel'].includes(provider)) {
+    const baseUrls: Record<string, string> = {
       openrouter: 'https://openrouter.ai/api/v1',
       kilo: 'https://ai-gateway.kilo.ai/api/v1',
       ovh: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1',
       aihorde: 'https://oai.aihorde.net/v1',
+      groq: 'https://api.groq.com/openai/v1',
+      sambanova: 'https://api.sambanova.ai/v1',
+      zai: 'https://api.z.ai/api/paas/v4',
+      vercel: 'https://ai-gateway.vercel.sh/v1',
     };
     const messages = [
       { role: 'system', content: systemInstruction },

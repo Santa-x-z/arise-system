@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.arise.system.data.ArisePrefsState
 import com.arise.system.data.HydrationLogEntity
 import com.arise.system.data.PlayerProfileEntity
 import com.arise.system.data.SavedMealEntity
@@ -596,5 +597,175 @@ fun HydrationScreen(
                 }
             }
         }
+    }
+}
+
+
+@Composable
+fun MealTrackerScreen(
+    meals: List<SavedMealEntity>,
+    prefs: ArisePrefsState,
+    vm: AriseViewModel
+) {
+    val today = java.time.LocalDate.now().toString()
+    val todayMeals = meals.filter { it.dateKey == today }
+    val caloriesTotal = todayMeals.sumOf { it.calories }
+    val proteinTotal = todayMeals.sumOf { it.proteinGrams }
+    var calorieGoal by remember(prefs.nutritionCaloriesGoal) { mutableStateOf(prefs.nutritionCaloriesGoal.toString().takeIf { it != "0" } ?: "") }
+    var proteinGoal by remember(prefs.nutritionProteinGoal) { mutableStateOf(prefs.nutritionProteinGoal.toString().takeIf { it != "0" } ?: "") }
+    var remindersEnabled by remember(prefs.mealRemindersEnabled) { mutableStateOf(prefs.mealRemindersEnabled) }
+    var selectedSlot by remember { mutableStateOf<String?>(null) }
+    var mealName by remember { mutableStateOf("") }
+    var mealCalories by remember { mutableStateOf("") }
+    var mealProtein by remember { mutableStateOf("") }
+    val slots = listOf(
+        "Morning shake" to "8:00 AM",
+        "Breakfast" to "11:00 AM",
+        "Lunch" to "1:30 PM",
+        "Evening snack" to "4:30 PM",
+        "Dinner" to "7:30 PM",
+        "Bedtime snack" to "9:30 PM"
+    )
+
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("MEAL TRACKER", color = AriseColors.ElectricBlue, style = MaterialTheme.typography.labelMedium)
+            Text("Daily nutrition", color = AriseColors.TextPrimary, style = MaterialTheme.typography.headlineMedium)
+            Text("Log what you eat, review your daily intake, and keep your routine organized.", color = AriseColors.TextMuted, style = MaterialTheme.typography.bodySmall)
+        }
+
+        HolographicPanel(elevated = true) {
+            AriseSectionHeader("Today's intake")
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("CALORIES", color = AriseColors.TextMuted, style = MaterialTheme.typography.labelSmall)
+                    Text("$caloriesTotal kcal", color = AriseColors.IcyCyan, style = MaterialTheme.typography.headlineSmall)
+                    if (prefs.nutritionCaloriesGoal > 0) Text("Goal: ${prefs.nutritionCaloriesGoal} kcal", color = AriseColors.TextMuted, style = MaterialTheme.typography.labelSmall)
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("PROTEIN", color = AriseColors.TextMuted, style = MaterialTheme.typography.labelSmall)
+                    Text("$proteinTotal g", color = AriseColors.IcyCyan, style = MaterialTheme.typography.headlineSmall)
+                    if (prefs.nutritionProteinGoal > 0) Text("Goal: ${prefs.nutritionProteinGoal} g", color = AriseColors.TextMuted, style = MaterialTheme.typography.labelSmall)
+                }
+            }
+            Text("${todayMeals.size} meals logged today", color = AriseColors.TextMuted, style = MaterialTheme.typography.bodySmall)
+        }
+
+        HolographicPanel {
+            AriseSectionHeader("Your nutrition goals")
+            Text("Enter targets recommended for you by a qualified health professional or trusted adult. These are tracking references, not limits.", color = AriseColors.TextMuted, style = MaterialTheme.typography.bodySmall)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                OutlinedTextField(
+                    value = calorieGoal,
+                    onValueChange = { calorieGoal = it.filter(Char::isDigit).take(5) },
+                    label = { Text("Daily calories") },
+                    suffix = { Text("kcal") },
+                    singleLine = true,
+                    colors = ariseTextFieldColors(),
+                    modifier = Modifier.weight(1f)
+                )
+                OutlinedTextField(
+                    value = proteinGoal,
+                    onValueChange = { proteinGoal = it.filter(Char::isDigit).take(3) },
+                    label = { Text("Daily protein") },
+                    suffix = { Text("g") },
+                    singleLine = true,
+                    colors = ariseTextFieldColors(),
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            ArisePrimaryButton(
+                text = "Save goals & reminders",
+                onClick = {
+                    vm.updateNutritionPrefs(calorieGoal.toIntOrNull()?.coerceIn(0, 10000) ?: 0,
+                        proteinGoal.toIntOrNull()?.coerceIn(0, 300) ?: 0, remindersEnabled)
+                },
+                modifier = Modifier.fillMaxWidth()
+            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Checkbox(checked = remindersEnabled, onCheckedChange = { remindersEnabled = it })
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Meal-time notifications", color = AriseColors.TextPrimary, style = MaterialTheme.typography.bodyMedium)
+                    Text("Daily reminders at your planned meal times. Android may deliver them a little later than scheduled.", color = AriseColors.TextMuted, style = MaterialTheme.typography.labelSmall)
+                }
+            }
+        }
+
+        HolographicPanel {
+            AriseSectionHeader("Today's meal schedule")
+            slots.forEach { (slot, time) ->
+                val slotMeals = todayMeals.filter { it.mealType == slot }
+                Column(
+                    modifier = Modifier.fillMaxWidth().clip(AriseShapes.SmallCut)
+                        .background(AriseColors.Background)
+                        .border(1.dp, AriseColors.BorderSubtle, AriseShapes.SmallCut)
+                        .padding(11.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(slot, color = AriseColors.TextPrimary, style = MaterialTheme.typography.titleMedium)
+                            Text(time, color = AriseColors.ElectricBlue, style = MaterialTheme.typography.labelSmall)
+                        }
+                        AriseOutlinedButton(text = "+ Log", onClick = {
+                            selectedSlot = slot
+                            mealName = ""
+                            mealCalories = ""
+                            mealProtein = ""
+                        })
+                    }
+                    if (slotMeals.isEmpty()) {
+                        Text("Nothing logged yet", color = AriseColors.TextMuted, style = MaterialTheme.typography.labelSmall)
+                    } else {
+                        slotMeals.forEach { entry ->
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(entry.title, color = AriseColors.TextPrimary, style = MaterialTheme.typography.bodyMedium)
+                                    Text("${entry.calories} kcal · ${entry.proteinGrams} g protein", color = AriseColors.IcyCyan, style = MaterialTheme.typography.labelSmall)
+                                }
+                                IconButton(onClick = { vm.deleteMeal(entry.id) }) {
+                                    Icon(Icons.Default.Delete, contentDescription = "Delete meal", tint = AriseColors.TextMuted)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (selectedSlot != null) {
+        AlertDialog(
+            onDismissRequest = { selectedSlot = null },
+            title = { Text("Log ${selectedSlot}") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = mealName, onValueChange = { mealName = it }, label = { Text("Meal or food name") }, singleLine = true)
+                    OutlinedTextField(value = mealCalories, onValueChange = { mealCalories = it.filter(Char::isDigit).take(5) }, label = { Text("Calories (kcal)") }, singleLine = true)
+                    OutlinedTextField(value = mealProtein, onValueChange = { mealProtein = it.filter(Char::isDigit).take(3) }, label = { Text("Protein (g)") }, singleLine = true)
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = mealName.isNotBlank() && mealCalories.toIntOrNull() != null && mealProtein.toIntOrNull() != null,
+                    onClick = {
+                        vm.saveMealRecipe(
+                            title = mealName.trim(),
+                            mealType = selectedSlot!!,
+                            dietType = "Personal log",
+                            prepMinutes = 0,
+                            nutritionSummary = "Daily intake entry",
+                            ingredientsUsed = emptyList(),
+                            steps = emptyList(),
+                            favorite = false,
+                            calories = mealCalories.toIntOrNull() ?: 0,
+                            proteinGrams = mealProtein.toIntOrNull() ?: 0
+                        )
+                        selectedSlot = null
+                    }
+                ) { Text("Save meal") }
+            },
+            dismissButton = { TextButton(onClick = { selectedSlot = null }) { Text("Cancel") } }
+        )
     }
 }

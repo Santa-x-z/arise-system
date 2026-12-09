@@ -383,7 +383,17 @@ class AriseApiClient(
         runCatching {
             require(text.isNotBlank()) { "Speech text cannot be empty." }
             val payload = JSONObject().put("text", text.take(4000)).toString()
-            val response = JSONObject(requestJson("POST", "/api/ai/assistant/speech", payload, requireAuth = true))
+            val response = JSONObject(
+                requestJson(
+                    "POST",
+                    "/api/ai/assistant/speech",
+                    payload,
+                    requireAuth = true,
+                    readTimeoutMs = 7_500
+                )
+            )
+            val mimeType = response.optString("mimeType")
+            require(mimeType == "audio/wav") { "KANJI speech returned an unsupported audio format." }
             val encoded = response.getString("audioBase64")
             android.util.Base64.decode(encoded, android.util.Base64.DEFAULT)
         }
@@ -492,7 +502,8 @@ class AriseApiClient(
         path: String,
         jsonBody: String?,
         requireAuth: Boolean = false,
-        includeAuthIfPresent: Boolean = false
+        includeAuthIfPresent: Boolean = false,
+        readTimeoutMs: Int = 60000
     ): String {
         val cleanBase = baseUrl.trim().trimEnd('/')
         if (cleanBase.contains("your-arise-backend.example.com")) {
@@ -505,7 +516,7 @@ class AriseApiClient(
         val conn = (url.openConnection() as HttpURLConnection).apply {
             requestMethod = method
             connectTimeout = 12000
-            readTimeout = 60000
+            readTimeout = readTimeoutMs
             setRequestProperty("Accept", "application/json")
             if (jsonBody != null) {
                 doOutput = true

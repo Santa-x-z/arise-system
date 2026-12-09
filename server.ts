@@ -796,17 +796,27 @@ export function createApp() {
           return;
         }
 
-        const history = Array.isArray(req.body?.history)
+        const rawHistory = Array.isArray(req.body?.history)
           ? (req.body.history as ChatTurn[])
-              .slice(-8)
-              .map((h) => ({
-                role:
-                  h.role === 'assistant'
-                    ? ('assistant' as const)
-                    : ('user' as const),
-                content: String(h.content ?? '').slice(0, 1500),
+              .map((turn) => ({
+                role: turn?.role === 'assistant' ? ('assistant' as const) : ('user' as const),
+                content: String(turn?.content ?? '').trim().slice(0, 1500),
               }))
+              .filter((turn) => turn.content.length > 0)
           : [];
+        // A conversation must begin with a user turn. Merge adjacent turns
+        // with the same role to keep provider message ordering valid.
+        while (rawHistory[0]?.role === 'assistant') rawHistory.shift();
+        const normalizedHistory: ChatTurn[] = [];
+        for (const turn of rawHistory) {
+          const previous = normalizedHistory[normalizedHistory.length - 1];
+          if (previous?.role === turn.role) {
+            previous.content = `${previous.content}\n\n${turn.content}`.slice(-3000);
+          } else {
+            normalizedHistory.push({ ...turn });
+          }
+        }
+        const history = normalizedHistory.slice(-8);
 
         const playerSnapshot =
           typeof req.body?.playerSnapshot === 'object' &&

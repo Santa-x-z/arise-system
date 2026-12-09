@@ -75,6 +75,8 @@ data class SavedMealEntity(
     val ingredientsCsv: String = "",
     val stepsDelimited: String = "",
     val favorite: Boolean,
+    val calories: Int = 0,
+    val proteinGrams: Int = 0,
     val dateKey: String,
     val createdAtMs: Long = System.currentTimeMillis()
 )

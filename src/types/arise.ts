@@ -161,7 +161,7 @@ export interface LevelUpNotification {
   xpGained: number;
 }
 
-export type ProviderId = 'gemini' | 'anthropic' | 'openai' | 'openrouter' | 'kilo' | 'ovh' | 'aihorde';
+export type ProviderId = 'gemini' | 'anthropic' | 'openai' | 'openrouter' | 'kilo' | 'ovh' | 'aihorde' | 'groq' | 'sambanova' | 'zai' | 'vercel';
 export type FeatureSlot = 'coach' | 'meals' | 'assistant' | 'analytics';
 
 export interface DiscoveredModel {

@@ -21,6 +21,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Delete
@@ -28,6 +33,7 @@ import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.VerifiedUser
@@ -37,6 +43,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.arise.system.KanjiWakeWordService
@@ -72,6 +83,7 @@ private fun KanjiVoiceControls(
     onRecognized: (String) -> Unit,
     onStopGlobalSpeech: () -> Unit,
     micTrigger: Int,
+    onMicListeningChanged: (Boolean) -> Unit,
     vm: AriseViewModel
 ) {
     val context = LocalContext.current
@@ -105,12 +117,27 @@ private fun KanjiVoiceControls(
         else status = "Notification permission is needed so Android can clearly show when KANJI is listening."
     }
 
+    val beginListening: () -> Unit = {
+        if (!busy && !wakeMode && speechRecognizer != null && !listening) {
+            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-IN")
+                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
+                putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak to KANJI")
+            }
+            listening = true
+            speechRecognizer?.startListening(intent)
+        }
+    }
+    var pendingMicStart by remember { mutableStateOf(false) }
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
-        if (granted) {
-            status = "Microphone permission granted. Choose TALK TO KANJI or ENABLE HEY KANJI."
-        } else {
+        if (granted && pendingMicStart) {
+            pendingMicStart = false
+            beginListening()
+        } else if (!granted) {
+            pendingMicStart = false
             status = "Microphone permission was denied. You can still type to Kanji."
         }
     }
@@ -165,7 +192,7 @@ private fun KanjiVoiceControls(
     LaunchedEffect(latestReply, wakeMode, ttsReady) {
         if (!wakeMode && ttsReady && !latestReply.isNullOrBlank()) {
             speechAllowed = true
-            val chunks = splitKanjiSpeech(latestReply)
+            val chunks = splitKanjiSpeech(stripMarkdownForSpeech(latestReply))
             chunks.forEachIndexed { index, chunk ->
                 if (speechAllowed) {
                     tts?.speak(
@@ -180,20 +207,22 @@ private fun KanjiVoiceControls(
     }
     LaunchedEffect(micTrigger) {
         if (micTrigger > 0 && !busy && !wakeMode) {
-            val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-            if (!granted) permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-            else if (speechRecognizer != null && !listening) {
-                val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-IN")
-                    putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
-                    putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak to KANJI")
+            if (listening) {
+                speechRecognizer?.stopListening()
+                listening = false
+                status = "Voice input stopped."
+            } else {
+                val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+                if (!granted) {
+                    pendingMicStart = true
+                    permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                } else {
+                    beginListening()
                 }
-                listening = true
-                speechRecognizer?.startListening(intent)
             }
         }
     }
+    LaunchedEffect(listening) { onMicListeningChanged(listening) }
 
     HolographicPanel {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -205,30 +234,6 @@ private fun KanjiVoiceControls(
                 Column(modifier = Modifier.weight(1f)) {
                     Text("KANJI VOICE LINK", color = AriseColors.IcyCyan, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text("Voice input · Spoken replies · English (India)", color = AriseColors.TextMuted, style = MaterialTheme.typography.bodySmall)
-                }
-                Button(
-                    onClick = {
-                        val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-                        if (!granted) permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                        else if (listening) {
-                            speechRecognizer?.stopListening()
-                            listening = false
-                            status = "Voice input stopped."
-                        } else if (!busy && !wakeMode && speechRecognizer != null) {
-                            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-IN")
-                                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
-                                putExtra(RecognizerIntent.EXTRA_PROMPT, "Say: Hey Kanji, followed by your request")
-                            }
-                            listening = true
-                            speechRecognizer?.startListening(intent)
-                        }
-                    },
-                    enabled = !busy && !wakeMode,
-                    colors = ButtonDefaults.buttonColors(containerColor = if (listening) AriseColors.IcyCyan else AriseColors.ElectricBlue, contentColor = AriseColors.Background)
-                ) {
-                    Text(if (listening) "STOP" else "TALK TO KANJI")
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -272,6 +277,56 @@ private fun KanjiVoiceControls(
     }
 }
 
+private fun stripMarkdownForSpeech(markdown: String): String =
+    markdown
+        .replace(Regex("(?m)^\\s{0,3}#{1,6}\\s*"), "")
+        .replace(Regex("(?m)^\\s*[-*+]\\s+"), "")
+        .replace(Regex("(?m)^\\s*\\d+[.)]\\s+"), "")
+        .replace(Regex("!\\[([^]]*)]\\([^)]+\\)"), "\\$1")
+        .replace(Regex("\\[([^]]+)]\\([^)]+\\)"), "\\$1")
+        .replace(Regex("`{1,3}"), "")
+        .replace(Regex("\\*{1,2}|_{1,2}|~~"), "")
+        .replace(Regex("\\s+"), " ")
+        .trim()
+
+@Composable
+private fun AssistantMarkdownText(content: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        content.lines().forEach { rawLine ->
+            val line = rawLine.trim()
+            if (line.isBlank()) {
+                Spacer(Modifier.height(2.dp))
+            } else {
+                val bullet = line.startsWith("- ") || line.startsWith("* ") || line.startsWith("• ")
+                val displayLine = if (bullet) "•  ${line.drop(2)}" else line
+                val heading = Regex("^#{1,3}\\s+").containsMatchIn(displayLine)
+                val clean = displayLine.replace(Regex("^#{1,6}\\s+"), "")
+                val annotated = buildAnnotatedString {
+                    var cursor = 0
+                    val token = Regex("(\\*\\*[^*]+\\*\\*|(?<!\\*)\\*[^*]+\\*(?!\\*)|`[^`]+`|~~[^~]+~~)")
+                    token.findAll(clean).forEach { match ->
+                        append(clean.substring(cursor, match.range.first))
+                        val value = match.value
+                        when {
+                            value.startsWith("**") -> withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(value.removePrefix("**").removeSuffix("**")) }
+                            value.startsWith("`") -> withStyle(SpanStyle(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, background = AriseColors.Background)) { append(value.trim('`')) }
+                            value.startsWith("~~") -> withStyle(SpanStyle(textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough)) { append(value.removePrefix("~~").removeSuffix("~~")) }
+                            else -> withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(value.removePrefix("*").removeSuffix("*")) }
+                        }
+                        cursor = match.range.last + 1
+                    }
+                    append(clean.substring(cursor))
+                }
+                Text(
+                    annotated,
+                    color = AriseColors.TextPrimary,
+                    style = if (heading) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium
+                )
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AssistantScreen(
@@ -285,132 +340,208 @@ fun AssistantScreen(
     var shareContext by remember { mutableStateOf(true) }
     var input by remember { mutableStateOf("") }
     var micTrigger by remember { mutableIntStateOf(0) }
+    var micListening by remember { mutableStateOf(false) }
     val latestReply = messages.lastOrNull { it.role == "assistant" }?.content
+    val listState = rememberLazyListState()
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
 
+    LaunchedEffect(messages.size, aiBusy) {
+        val lastIndex = (messages.size - 1).coerceAtLeast(0)
+        listState.animateScrollToItem(lastIndex + if (aiBusy) 1 else 0)
+    }
 
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column {
-                Text("AI System Assistant", color = AriseColors.TextPrimary, style = MaterialTheme.typography.headlineMedium)
-                Text("Analytical guidance across training & quests", color = AriseColors.TextMuted, style = MaterialTheme.typography.bodySmall)
-            }
-            AriseOutlinedButton(text = "AI Vault", onClick = { vm.navigateTo(AriseDestination.AiControl) })
+    val sendMessage = {
+        val text = input.trim()
+        if (text.isNotEmpty() && !aiBusy) {
+            input = ""
+            keyboard?.hide()
+            vm.sendAssistantMessage(text, shareContext)
         }
+    }
 
-        if (!vaultUnlocked) {
-            OwnerVaultPromptBanner(
-                title = "Owner Vault Locked",
-                message = "Unlock the AI Control Center with your Owner passcode and configure a Gemini, Claude, or OpenAI key.",
-                onOpenControlCenter = { vm.navigateTo(AriseDestination.AiControl) }
-            )
-        }
-
-        HolographicPanel {
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        containerColor = AriseColors.Background,
+        bottomBar = {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { shareContext = !shareContext },
+                    .imePadding()
+                    .background(AriseColors.SurfaceSolid)
+                    .border(1.dp, AriseColors.BorderSubtle)
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                OutlinedTextField(
+                    value = input,
+                    onValueChange = { input = it },
+                    placeholder = { Text("Message KANJI…") },
+                    singleLine = false,
+                    maxLines = 4,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                    keyboardActions = KeyboardActions(onSend = { sendMessage() }),
+                    colors = ariseTextFieldColors(),
+                    modifier = Modifier.weight(1f).defaultMinSize(minHeight = 48.dp),
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp)
+                )
+                IconButton(
+                    onClick = { micTrigger++ },
+                    enabled = !aiBusy,
+                    modifier = Modifier.size(48.dp)
+                ) {
+                    Icon(
+                        if (micListening) Icons.Default.MicOff else Icons.Default.Mic,
+                        contentDescription = if (micListening) "Stop voice input" else "Start voice input",
+                        tint = if (micListening) AriseColors.AmberWarning else AriseColors.IcyCyan
+                    )
+                }
+                IconButton(
+                    onClick = sendMessage,
+                    enabled = !aiBusy && input.isNotBlank(),
+                    modifier = Modifier.size(48.dp)
+                ) {
+                    Icon(Icons.Default.Send, contentDescription = "Send message", tint = AriseColors.IcyCyan)
+                }
+            }
+        }
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier.fillMaxSize().padding(innerPadding).padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "Share approved profile, training & quest snapshot for personalized analysis",
-                    color = AriseColors.TextMuted,
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.weight(1f)
-                )
-                Switch(
-                    checked = shareContext,
-                    onCheckedChange = { shareContext = it },
-                    colors = SwitchDefaults.colors(checkedThumbColor = AriseColors.Background, checkedTrackColor = AriseColors.ElectricBlue)
-                )
-            }
-        }
-
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(
-                "Analyze my weekly progress",
-                "Suggest a recovery session",
-                "Help me organize today's quests"
-            ).forEach { prompt ->
-                Box(
-                    modifier = Modifier
-                        .clip(AriseShapes.SmallCut)
-                        .background(AriseColors.SurfaceSolid)
-                        .border(1.dp, AriseColors.BorderSubtle, AriseShapes.SmallCut)
-                        .clickable(enabled = !aiBusy) { vm.sendAssistantMessage(prompt, shareContext) }
-                        .padding(horizontal = 12.dp, vertical = 9.dp)
-                ) {
-                    Text(prompt, color = AriseColors.IcyCyan, style = MaterialTheme.typography.bodySmall)
-                }
-            }
-        }
-
-        KanjiVoiceControls(
-            busy = aiBusy,
-            latestReply = latestReply,
-            onRecognized = { command -> vm.sendAssistantMessage(command, shareContext) },
-            onStopGlobalSpeech = onStopGlobalSpeech,
-            micTrigger = micTrigger,
-            vm = vm
-        )
-
-        HolographicPanel(elevated = true) {
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Box(modifier = Modifier.size(38.dp).clip(androidx.compose.foundation.shape.CircleShape).background(AriseColors.ElectricBlueDim), contentAlignment = Alignment.Center) {
-                    Text("K", color = AriseColors.IcyCyan, fontWeight = FontWeight.Bold)
-                }
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("KANJI", color = AriseColors.TextPrimary, fontWeight = FontWeight.Bold)
-                    Text(if (aiBusy) "typing…" else "AI assistant", color = AriseColors.TextMuted, style = MaterialTheme.typography.labelSmall)
+                    Text("AI System Assistant", color = AriseColors.TextPrimary, style = MaterialTheme.typography.headlineSmall)
+                    Text("Analytical guidance across training & quests", color = AriseColors.TextMuted, style = MaterialTheme.typography.bodySmall)
                 }
-                Text("●", color = AriseColors.IcyCyan, style = MaterialTheme.typography.labelSmall)
+                AriseOutlinedButton(text = "AI Vault", onClick = { vm.navigateTo(AriseDestination.AiControl) })
             }
-            HorizontalDivider(color = AriseColors.BorderSubtle)
-            Column(modifier = Modifier.fillMaxWidth().heightIn(min = 220.dp, max = 460.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                messages.forEach { msg ->
-                    val isUser = msg.role == "user"
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = if (isUser) Arrangement.End else Arrangement.Start) {
-                        Column(
-                            modifier = Modifier.widthIn(max = 300.dp)
-                                .clip(androidx.compose.foundation.shape.RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = if (isUser) 18.dp else 4.dp, bottomEnd = if (isUser) 4.dp else 18.dp))
-                                .background(if (isUser) AriseColors.ElectricBlueDim else AriseColors.SurfaceSolid)
-                                .padding(horizontal = 13.dp, vertical = 10.dp),
-                            verticalArrangement = Arrangement.spacedBy(5.dp)
+
+            if (!vaultUnlocked) {
+                OwnerVaultPromptBanner(
+                    title = "Owner Vault Locked",
+                    message = "Unlock the AI Control Center to configure an AI provider.",
+                    onOpenControlCenter = { vm.navigateTo(AriseDestination.AiControl) }
+                )
+            }
+
+            HolographicPanel {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "Share approved profile, training & quest snapshot",
+                        color = AriseColors.TextMuted,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Switch(
+                        checked = shareContext,
+                        onCheckedChange = { shareContext = it },
+                        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
+                        colors = SwitchDefaults.colors(checkedThumbColor = AriseColors.Background, checkedTrackColor = AriseColors.ElectricBlue)
+                    )
+                }
+            }
+
+            KanjiVoiceControls(
+                busy = aiBusy,
+                latestReply = latestReply,
+                onRecognized = { command -> vm.sendAssistantMessage(command, shareContext) },
+                onStopGlobalSpeech = onStopGlobalSpeech,
+                micTrigger = micTrigger,
+                onMicListeningChanged = { micListening = it },
+                vm = vm
+            )
+
+            HolographicPanel(elevated = true, modifier = Modifier.weight(1f)) {
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(modifier = Modifier.size(38.dp).clip(androidx.compose.foundation.shape.CircleShape).background(AriseColors.ElectricBlueDim), contentAlignment = Alignment.Center) {
+                        Text("K", color = AriseColors.IcyCyan, fontWeight = FontWeight.Bold)
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("KANJI", color = AriseColors.TextPrimary, fontWeight = FontWeight.Bold)
+                        Text(if (aiBusy) "responding…" else "AI assistant", color = AriseColors.TextMuted, style = MaterialTheme.typography.labelSmall)
+                    }
+                    Text("●", color = AriseColors.IcyCyan, style = MaterialTheme.typography.labelSmall)
+                }
+                HorizontalDivider(color = AriseColors.BorderSubtle)
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    contentPadding = PaddingValues(vertical = 10.dp)
+                ) {
+                    items(messages, key = { it.id }) { msg ->
+                        val isUser = msg.role == "user"
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = if (isUser) Arrangement.End else Arrangement.Start
                         ) {
-                            Text(msg.content, color = AriseColors.TextPrimary, style = MaterialTheme.typography.bodyMedium)
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                if (!msg.meta.isNullOrBlank()) Text(msg.meta, color = AriseColors.TextMuted, style = MaterialTheme.typography.labelSmall)
-                                Text(if (isUser) "  ✓✓" else "  KANJI", color = AriseColors.TextMuted, style = MaterialTheme.typography.labelSmall)
+                            Column(
+                                modifier = Modifier.widthIn(max = 320.dp)
+                                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(
+                                        topStart = 18.dp, topEnd = 18.dp,
+                                        bottomStart = if (isUser) 18.dp else 4.dp,
+                                        bottomEnd = if (isUser) 4.dp else 18.dp
+                                    ))
+                                    .background(if (isUser) AriseColors.ElectricBlueDim else AriseColors.SurfaceSolid)
+                                    .padding(horizontal = 13.dp, vertical = 10.dp),
+                                verticalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                AssistantMarkdownText(msg.content)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.End,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    if (!msg.meta.isNullOrBlank()) {
+                                        Text(msg.meta, color = AriseColors.TextMuted, style = MaterialTheme.typography.labelSmall)
+                                    }
+                                    if (isUser) {
+                                        Text(
+                                            when (msg.status) {
+                                                "sending" -> " · Sending"
+                                                "sent" -> " · Sent"
+                                                "failed" -> " · Failed"
+                                                else -> ""
+                                            },
+                                            color = if (msg.status == "failed") AriseColors.AmberWarning else AriseColors.TextMuted,
+                                            style = MaterialTheme.typography.labelSmall
+                                        )
+                                        if (msg.status == "failed") {
+                                            TextButton(
+                                                onClick = { vm.retryAssistantMessage(msg.id, shareContext) },
+                                                modifier = Modifier.heightIn(min = 48.dp)
+                                            ) {
+                                                Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                                                Text("Retry")
+                                            }
+                                        }
+                                    } else {
+                                        Text("KANJI", color = AriseColors.TextMuted, style = MaterialTheme.typography.labelSmall)
+                                    }
+                                }
                             }
                         }
                     }
+                    if (aiBusy) {
+                        item(key = "assistant-typing") {
+                            Text("KANJI is typing…", color = AriseColors.IcyCyan, style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
                 }
-                if (aiBusy) Text("KANJI is typing…", color = AriseColors.IcyCyan, style = MaterialTheme.typography.labelSmall)
             }
-        }
 
-        if (!assistantError.isNullOrBlank()) {
-            AriseStatusBanner(assistantError, isError = true)
-        }
-
-        Row(modifier = Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(28.dp))
-            .background(AriseColors.SurfaceSolid).border(1.dp, AriseColors.BorderSubtle, androidx.compose.foundation.shape.RoundedCornerShape(28.dp))
-            .padding(horizontal = 7.dp, vertical = 5.dp),
-            horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(value = input, onValueChange = { input = it }, placeholder = { Text("Message KANJI…") },
-                singleLine = true, colors = ariseTextFieldColors(), modifier = Modifier.weight(1f),
-                shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp))
-            IconButton(onClick = { micTrigger++ }, enabled = !aiBusy, modifier = Modifier.size(44.dp)) {
-                Icon(Icons.Default.Mic, contentDescription = "Speak message", tint = AriseColors.IcyCyan)
-            }
-            IconButton(onClick = { val text = input; input = ""; vm.sendAssistantMessage(text, shareContext) },
-                enabled = !aiBusy && input.isNotBlank(), modifier = Modifier.size(44.dp)) {
-                Icon(Icons.Default.Send, contentDescription = "Send message", tint = AriseColors.IcyCyan)
+            if (!assistantError.isNullOrBlank()) {
+                AriseStatusBanner(assistantError, isError = true)
             }
         }
     }

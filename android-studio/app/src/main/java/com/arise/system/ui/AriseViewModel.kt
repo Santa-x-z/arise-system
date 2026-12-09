@@ -55,7 +55,9 @@ enum class AriseDestination(val label: String) {
 data class AssistantMessage(
     val role: String,
     val content: String,
-    val meta: String? = null
+    val meta: String? = null,
+    val status: String? = null,
+    val id: String = java.util.UUID.randomUUID().toString()
 )
 
 data class LevelUpBanner(
@@ -696,51 +698,70 @@ class AriseViewModel(application: Application) : AndroidViewModel(application) {
         if (prompt.isEmpty() || _aiBusy.value) return
         viewModelScope.launch {
             _assistantError.value = null
-            val nextHistory = _assistantMessages.value + AssistantMessage(role = "user", content = prompt)
+            val userMessage = AssistantMessage(role = "user", content = prompt, status = "sending")
+            val nextHistory = _assistantMessages.value + userMessage
             _assistantMessages.value = nextHistory
             _aiBusy.value = true
 
-            val snapshot = if (shareContext) {
-                val p = profile.value ?: PlayerProfileEntity()
-                val todayWater = allHydration.value.filter { it.dateKey == todayKey }.sumOf { it.amountMl }
-                val wkArr = JSONArray()
-                workouts.value.take(5).forEach { w ->
-                    wkArr.put(JSONObject().put("title", w.title).put("dateKey", w.dateKey).put("fatigue", w.fatigueRating))
+            try {
+                val snapshot = if (shareContext) {
+                    val p = profile.value ?: PlayerProfileEntity()
+                    val todayWater = allHydration.value.filter { it.dateKey == todayKey }.sumOf { it.amountMl }
+                    val wkArr = JSONArray()
+                    workouts.value.take(5).forEach { w ->
+                        wkArr.put(JSONObject().put("title", w.title).put("dateKey", w.dateKey).put("fatigue", w.fatigueRating))
+                    }
+                    val qArr = JSONArray()
+                    quests.value.filter { !it.completed }.take(6).forEach { q -> qArr.put(q.title) }
+
+                    JSONObject()
+                        .put("callsign", p.callsign)
+                        .put("rank", p.rank)
+                        .put("level", p.level)
+                        .put("streakDays", p.streakDays)
+                        .put("experienceTier", p.experienceTier)
+                        .put("todayWaterMl", todayWater)
+                        .put("hydrationTargetMl", p.hydrationTargetMl)
+                        .put("recentWorkouts", wkArr)
+                        .put("activeQuests", qArr)
+                } else {
+                    null
                 }
-                val qArr = JSONArray()
-                quests.value.filter { !it.completed }.take(6).forEach { q -> qArr.put(q.title) }
 
-                JSONObject()
-                    .put("callsign", p.callsign)
-                    .put("rank", p.rank)
-                    .put("level", p.level)
-                    .put("streakDays", p.streakDays)
-                    .put("experienceTier", p.experienceTier)
-                    .put("todayWaterMl", todayWater)
-                    .put("hydrationTargetMl", p.hydrationTargetMl)
-                    .put("recentWorkouts", wkArr)
-                    .put("activeQuests", qArr)
-            } else {
-                null
-            }
-
-            apiClient.callAiAssistant(
-                message = prompt,
-                history = nextHistory.map { ChatTurnPayload(it.role, it.content) },
-                snapshotJson = snapshot
-            ).onSuccess { res ->
+                apiClient.callAiAssistant(
+                    message = prompt,
+                    history = nextHistory.map { ChatTurnPayload(it.role, it.content) },
+                    snapshotJson = snapshot
+                ).onSuccess { res ->
+                    _assistantMessages.update { prev ->
+                        prev.map { if (it.id == userMessage.id) it.copy(status = "sent") else it } +
+                            AssistantMessage(
+                                role = "assistant",
+                                content = res.text,
+                                meta = "${res.provider} · ${res.model}".trim(' ', '·')
+                            )
+                    }
+                }.onFailure { err ->
+                    _assistantMessages.update { prev ->
+                        prev.map { if (it.id == userMessage.id) it.copy(status = "failed") else it }
+                    }
+                    _assistantError.value = err.message ?: "Unable to reach AI Assistant."
+                }
+            } catch (err: Exception) {
                 _assistantMessages.update { prev ->
-                    prev + AssistantMessage(
-                        role = "assistant",
-                        content = res.text,
-                        meta = "${res.provider} · ${res.model}".trim(' ', '·')
-                    )
+                    prev.map { if (it.id == userMessage.id) it.copy(status = "failed") else it }
                 }
-            }.onFailure { err ->
                 _assistantError.value = err.message ?: "Unable to reach AI Assistant."
+            } finally {
+                _aiBusy.value = false
             }
-            _aiBusy.value = false
         }
+    }
+
+    fun retryAssistantMessage(messageId: String, shareContext: Boolean) {
+        val failed = _assistantMessages.value.firstOrNull { it.id == messageId && it.status == "failed" } ?: return
+        _assistantMessages.update { messages -> messages.filterNot { it.id == messageId } }
+        sendAssistantMessage(failed.content, shareContext)
     }
 
     fun exportBackupJson(): String {

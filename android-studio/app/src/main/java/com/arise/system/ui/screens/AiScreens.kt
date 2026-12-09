@@ -10,8 +10,7 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
-import android.media.MediaPlayer
-import java.io.File
+import com.arise.system.ui.SpeechController
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
@@ -34,6 +33,7 @@ import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -66,8 +66,8 @@ private fun KanjiVoiceControls(
     var speechRecognizer by remember { mutableStateOf<SpeechRecognizer?>(null) }
     var tts by remember { mutableStateOf<TextToSpeech?>(null) }
     var ttsReady by remember { mutableStateOf(false) }
-    var geminiPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
-    var speechAllowed by remember { mutableStateOf(true) }
+    val speechScope = rememberCoroutineScope()
+    val speechController = remember(context) { SpeechController(context) { tts } }
     var wakeMode by remember {
         mutableStateOf(
             (context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as ActivityManager)
@@ -143,44 +143,20 @@ private fun KanjiVoiceControls(
         onDispose {
             speechRecognizer?.destroy()
             speechRecognizer = null
+            speechController.release()
             tts?.stop()
             tts?.shutdown()
             tts = null
-            runCatching { geminiPlayer?.stop() }
-            geminiPlayer?.release()
-            geminiPlayer = null
         }
     }
 
-    LaunchedEffect(latestReply, ttsReady) {
+    LaunchedEffect(latestReply, ttsReady, wakeMode) {
         if (!wakeMode && ttsReady && !latestReply.isNullOrBlank()) {
-            runCatching { geminiPlayer?.stop() }
-            geminiPlayer?.release()
-            geminiPlayer = null
-            speechAllowed = true
-            val audio = vm.synthesizeKanjiSpeech(latestReply)
-            if (speechAllowed && audio != null && audio.isNotEmpty()) {
-                runCatching {
-                    val audioFile = File(context.cacheDir, "kanji_reply.wav")
-                    audioFile.writeBytes(audio)
-                    val player = MediaPlayer()
-                    geminiPlayer = player
-                    player.setDataSource(audioFile.absolutePath)
-                    player.setOnPreparedListener { it.start() }
-                    player.setOnCompletionListener {
-                        it.release()
-                        if (geminiPlayer === it) geminiPlayer = null
-                        audioFile.delete()
-                    }
-                    player.prepareAsync()
-                }.onFailure {
-                    geminiPlayer?.release()
-                    geminiPlayer = null
-                    if (speechAllowed) tts?.speak(latestReply, TextToSpeech.QUEUE_FLUSH, null, "kanji_reply_fallback")
-                }
-            } else if (speechAllowed) {
-                tts?.speak(latestReply, TextToSpeech.QUEUE_FLUSH, null, "kanji_reply_fallback")
+            speechController.speak(speechScope, latestReply) { spokenText ->
+                vm.synthesizeKanjiSpeech(spokenText)
             }
+        } else {
+            speechController.stop()
         }
     }
     LaunchedEffect(micTrigger) {
@@ -239,11 +215,7 @@ private fun KanjiVoiceControls(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedButton(
                     onClick = {
-                        speechAllowed = false
-                        tts?.stop()
-                        runCatching { geminiPlayer?.stop() }
-                        geminiPlayer?.release()
-                        geminiPlayer = null
+                        speechController.stop()
                         onStopGlobalSpeech()
                         status = "KANJI stopped speaking."
                     },

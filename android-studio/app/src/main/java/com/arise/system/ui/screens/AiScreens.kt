@@ -194,30 +194,7 @@ private fun KanjiVoiceControls(
                     Text("KANJI VOICE LINK", color = AriseColors.IcyCyan, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text("Voice input · Spoken replies · English (India)", color = AriseColors.TextMuted, style = MaterialTheme.typography.bodySmall)
                 }
-                Button(
-                    onClick = {
-                        val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-                        if (!granted) permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                        else if (listening) {
-                            speechRecognizer?.stopListening()
-                            listening = false
-                            status = "Voice input stopped."
-                        } else if (!busy && !wakeMode && speechRecognizer != null) {
-                            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-IN")
-                                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
-                                putExtra(RecognizerIntent.EXTRA_PROMPT, "Say: Hey Kanji, followed by your request")
-                            }
-                            listening = true
-                            speechRecognizer?.startListening(intent)
-                        }
-                    },
-                    enabled = !busy && !wakeMode,
-                    colors = ButtonDefaults.buttonColors(containerColor = if (listening) AriseColors.IcyCyan else AriseColors.ElectricBlue, contentColor = AriseColors.Background)
-                ) {
-                    Text(if (listening) "STOP" else "TALK TO KANJI")
-                }
+
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedButton(
@@ -387,19 +364,25 @@ fun AssistantScreen(
             AriseStatusBanner(assistantError, isError = true)
         }
 
-        Row(modifier = Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(28.dp))
+        Row(modifier = Modifier.fillMaxWidth().imePadding().clip(androidx.compose.foundation.shape.RoundedCornerShape(28.dp))
             .background(AriseColors.SurfaceSolid).border(1.dp, AriseColors.BorderSubtle, androidx.compose.foundation.shape.RoundedCornerShape(28.dp))
             .padding(horizontal = 7.dp, vertical = 5.dp),
             horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(value = input, onValueChange = { input = it }, placeholder = { Text("Message KANJI…") },
                 singleLine = true, colors = ariseTextFieldColors(), modifier = Modifier.weight(1f),
                 shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp))
-            IconButton(onClick = { micTrigger++ }, enabled = !aiBusy, modifier = Modifier.size(44.dp)) {
-                Icon(Icons.Default.Mic, contentDescription = "Speak message", tint = AriseColors.IcyCyan)
-            }
             IconButton(onClick = { val text = input; input = ""; vm.sendAssistantMessage(text, shareContext) },
                 enabled = !aiBusy && input.isNotBlank(), modifier = Modifier.size(44.dp)) {
                 Icon(Icons.Default.Send, contentDescription = "Send message", tint = AriseColors.IcyCyan)
+            }
+            TextButton(
+                onClick = { micTrigger++ },
+                enabled = !aiBusy,
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+            ) {
+                Icon(Icons.Default.Mic, contentDescription = null, tint = AriseColors.IcyCyan, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("TALK TO KANJI", color = AriseColors.IcyCyan, style = MaterialTheme.typography.labelSmall, maxLines = 1)
             }
         }
     }

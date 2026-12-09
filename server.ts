@@ -43,7 +43,7 @@ declare global {
   }
 }
 
-const VALID_PROVIDERS = new Set<ProviderId>(['gemini', 'anthropic', 'openai', 'openrouter', 'kilo', 'ovh', 'aihorde']);
+const VALID_PROVIDERS = new Set<ProviderId>(['gemini', 'anthropic', 'openai', 'openrouter', 'kilo', 'ovh', 'aihorde', 'groq', 'sambanova', 'zai', 'vercel']);
 const VALID_SLOTS = new Set<FeatureSlot>(['coach', 'meals', 'assistant', 'analytics']);
 
 function createRateLimiter(windowMs: number, maxRequests: number) {

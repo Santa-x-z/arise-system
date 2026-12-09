@@ -55,6 +55,7 @@ import com.arise.system.ui.components.*
 private fun KanjiVoiceControls(
     busy: Boolean,
     latestReply: String?,
+    latestReplyId: String?,
     onRecognized: (String) -> Unit,
     onStopGlobalSpeech: () -> Unit,
     micTrigger: Int,
@@ -150,12 +151,13 @@ private fun KanjiVoiceControls(
         }
     }
 
-    LaunchedEffect(latestReply, ttsReady, wakeMode) {
-        val message = latestAssistantMessage
-        if (!wakeMode && ttsReady && message != null && !message.content.isBlank() &&
-            vm.claimAssistantSpeech(message.id)
+    LaunchedEffect(latestReply, latestReplyId, ttsReady, wakeMode) {
+        val messageId = latestReplyId
+        val reply = latestReply
+        if (!wakeMode && ttsReady && !reply.isNullOrBlank() && !messageId.isNullOrBlank() &&
+            vm.claimAssistantSpeech(messageId)
         ) {
-            speechController.speak(speechScope, message.content) { spokenText ->
+            speechController.speak(speechScope, reply) { spokenText ->
                 vm.synthesizeKanjiSpeech(spokenText)
             }
         } else if (wakeMode) {
@@ -337,6 +339,7 @@ fun AssistantScreen(
         KanjiVoiceControls(
             busy = aiBusy,
             latestReply = latestReply,
+            latestReplyId = latestAssistantMessage?.id,
             onRecognized = { command -> vm.sendAssistantMessage(command, shareContext) },
             onStopGlobalSpeech = onStopGlobalSpeech,
             micTrigger = micTrigger,

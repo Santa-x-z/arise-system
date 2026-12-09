@@ -849,31 +849,32 @@ export function createApp() {
           return;
         }
         const stored = await getDecryptedProviderKey('gemini', req.ownerSession!.vaultKey);
-        const response = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-lite-tts:generateContent', {
+        const model = process.env.GEMINI_TTS_MODEL?.trim() || 'gemini-3.8-flash-lite-tts';
+        const response = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
           method: 'POST',
           headers: {
             'content-type': 'application/json',
             'x-goog-api-key': stored.apiKey,
           },
           body: JSON.stringify({
-            contents: [{
-              parts: [{
+            model,
+            input: [{
+              type: 'user_input',
+              content: [{
+                type: 'text',
                 text,
-                speechMetadata: {
+                annotations: [{
+                  type: 'speech_metadata',
                   style: 'KANJI: calm, mature, warm and confident. Clear English with an Indian accent, measured conversational pacing, natural pauses, and a composed authoritative tone. Never theatrical or robotic.',
-                },
+                }],
               }],
             }],
-            generationConfig: {
-              responseModalities: ['AUDIO'],
-              speechConfig: {
-                voiceConfig: {
-                  prebuiltVoiceConfig: { voiceName: 'Gacrux' },
-                },
-              },
+            response_format: { type: 'audio', mime_type: 'audio/wav', sample_rate: 24000 },
+            generation_config: {
+              speech_config: [{ voice: process.env.GEMINI_TTS_VOICE?.trim() || 'Gacrux' }],
             },
           }),
-          signal: AbortSignal.timeout(45000),
+          signal: AbortSignal.timeout(15000),
         });
         if (!response.ok) {
           const detail = await response.text().catch(() => '');
@@ -882,16 +883,23 @@ export function createApp() {
           return;
         }
         const payload = await response.json() as {
-          candidates?: Array<{ content?: { parts?: Array<{ inlineData?: { data?: string } }> } }>;
+          steps?: Array<{ type?: string; content?: Array<{ type?: string; data?: string; mime_type?: string }> }>;
         };
-        const audioBase64 = payload.candidates?.[0]?.content?.parts
-          ?.map((part) => part.inlineData?.data)
-          .find((data): data is string => Boolean(data));
-        if (!audioBase64) {
+        const audioPart = payload.steps
+          ?.filter((step) => step.type === 'model_output')
+          .flatMap((step) => step.content ?? [])
+          .filter((part) => part.type === 'audio')
+          .at(-1);
+        if (!audioPart?.data) {
           res.status(502).json({ error: 'Gemini returned no speech audio. Android voice fallback will be used.' });
           return;
         }
-        res.json({ audioBase64, mimeType: 'audio/wav' });
+        const mimeType = audioPart.mime_type || 'audio/wav';
+        if (mimeType !== 'audio/wav') {
+          res.status(502).json({ error: `Gemini returned unsupported audio format: ${mimeType}. Android voice fallback will be used.` });
+          return;
+        }
+        res.json({ audioBase64: audioPart.data, mimeType });
       } catch (err) {
         const message = err instanceof Error ? err.message : 'Speech generation failed.';
         if (/not configured|no stored|credential/i.test(message)) {
